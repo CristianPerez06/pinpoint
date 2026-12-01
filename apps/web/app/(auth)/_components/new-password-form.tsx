@@ -6,6 +6,7 @@ import { useActionState } from 'react'
 import type { AuthFormState } from '@/app/_actions/auth'
 import { useSay } from '@/app/_components/language'
 
+import { PasswordField } from './password-field'
 import styles from '../auth.module.css'
 
 const INITIAL: AuthFormState = {}
@@ -46,12 +47,10 @@ export function NewPasswordForm({
           <label className={styles.label} htmlFor="currentPassword">
             {words(message('changePassword.current'))}
           </label>
-          <input
+          <PasswordField
             id="currentPassword"
             name="currentPassword"
-            type="password"
             autoComplete="current-password"
-            className={styles.input}
             required
             aria-invalid={state.fieldErrors?.currentPassword !== undefined}
             aria-describedby={
@@ -70,12 +69,10 @@ export function NewPasswordForm({
         <label className={styles.label} htmlFor="password">
           {words(message('reset.newPassword'))}
         </label>
-        <input
+        <PasswordField
           id="password"
           name="password"
-          type="password"
           autoComplete="new-password"
-          className={styles.input}
           required
           aria-invalid={state.fieldErrors?.password !== undefined}
           aria-describedby={state.fieldErrors?.password ? 'password-error' : undefined}
@@ -91,12 +88,10 @@ export function NewPasswordForm({
         <label className={styles.label} htmlFor="confirmPassword">
           {words(message('auth.repeatPassword'))}
         </label>
-        <input
+        <PasswordField
           id="confirmPassword"
           name="confirmPassword"
-          type="password"
           autoComplete="new-password"
-          className={styles.input}
           required
           aria-invalid={state.fieldErrors?.confirmPassword !== undefined}
           aria-describedby={

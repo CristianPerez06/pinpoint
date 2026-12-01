@@ -1,7 +1,9 @@
 import { RADIUS, SPACE, TYPE } from '@pinpoint/tokens'
 import type { Message } from '@pinpoint/wording'
 import { message } from '@pinpoint/wording'
-import type { ReactNode } from 'react'
+import Eye from 'lucide-react-native/icons/eye'
+import EyeOff from 'lucide-react-native/icons/eye-off'
+import { type ReactNode, useState } from 'react'
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -151,6 +153,64 @@ export function AuthField({
 }
 
 /**
+ * A labelled password box with an eye that shows and hides what was typed.
+ *
+ * Every password field on the phone is one of these — sign-in, sign-up and the
+ * new-password form — so the eye cannot be missing from one. Each box keeps its
+ * own state: on a form that asks twice, showing one leaves the other as it was.
+ * It starts hidden and lives here, so a box is hidden whenever its screen
+ * mounts. The screens already let taps through with the keyboard up
+ * (`keyboardShouldPersistTaps="handled"`), which is what keeps the keyboard
+ * open when the eye is pressed.
+ */
+export function PasswordField({
+  label,
+  error,
+  ...input
+}: { label: Message; error?: Message } & Omit<TextInputProps, 'secureTextEntry'>) {
+  const theme = useTheme()
+  const say = useSay()
+  const [shown, setShown] = useState(false)
+  const Icon = shown ? EyeOff : Eye
+
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.label, { color: theme.colour.inkMuted }]}>{say(label)}</Text>
+      <View>
+        <TextInput
+          placeholderTextColor={theme.colour.inkMuted}
+          style={[
+            styles.input,
+            styles.passwordInput,
+            { backgroundColor: theme.colour.surfaceMuted, color: theme.colour.ink },
+          ]}
+          {...input}
+          secureTextEntry={!shown}
+        />
+        <Pressable
+          onPress={() => setShown((value) => !value)}
+          accessibilityRole="button"
+          accessibilityLabel={say(
+            message(shown ? 'auth.hidePassword' : 'auth.showPassword'),
+          )}
+          style={styles.eye}
+        >
+          {({ pressed }) => (
+            <Icon
+              size={20}
+              color={pressed ? theme.colour.ink : theme.colour.inkMuted}
+            />
+          )}
+        </Pressable>
+      </View>
+      {error ? (
+        <Text style={[styles.fieldError, { color: theme.colour.danger }]}>{say(error)}</Text>
+      ) : null}
+    </View>
+  )
+}
+
+/**
  * The main button. Says `busy` while it works and takes no second press.
  *
  * `quiet` is the lesser action beside it — "Send it again" — outlined rather
@@ -253,6 +313,20 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
+  },
+  // Keeps typed text clear of the eye, which takes the box's right end.
+  passwordInput: { paddingRight: 48 },
+  // 44 points wide and the box's full height: the smallest target a thumb
+  // reliably hits.
+  eye: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   fieldError: { ...role(TYPE.note), fontWeight: '600' },
   box: {

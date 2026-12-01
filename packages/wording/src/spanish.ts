@@ -204,6 +204,8 @@ export const SPANISH: Catalogue = {
   'auth.email': 'Email',
   'auth.password': 'Contraseña',
   'auth.repeatPassword': 'Repetir contraseña',
+  'auth.showPassword': 'Mostrar contraseña',
+  'auth.hidePassword': 'Ocultar contraseña',
   'auth.signIn': 'Iniciar sesión',
   'auth.signingIn': 'Iniciando sesión…',
   'auth.createAnAccount': 'Crear una cuenta',

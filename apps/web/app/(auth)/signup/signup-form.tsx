@@ -7,6 +7,7 @@ import { useActionState } from 'react'
 import { type AuthFormState, signUpAction } from '@/app/_actions/auth'
 import { useSay } from '@/app/_components/language'
 
+import { PasswordField } from '../_components/password-field'
 import styles from '../auth.module.css'
 
 const INITIAL: AuthFormState = {}
@@ -43,12 +44,10 @@ export function SignupForm() {
 
       <p className={styles.field}>
         <label className={styles.label} htmlFor="password">{words(message('auth.password'))}</label>
-        <input
+        <PasswordField
           id="password"
           name="password"
-          type="password"
           autoComplete="new-password"
-          className={styles.input}
           required
           aria-describedby={
             state.fieldErrors?.password ? 'password-error' : undefined
@@ -61,12 +60,10 @@ export function SignupForm() {
 
       <p className={styles.field}>
         <label className={styles.label} htmlFor="confirmPassword">{words(message('auth.repeatPassword'))}</label>
-        <input
+        <PasswordField
           id="confirmPassword"
           name="confirmPassword"
-          type="password"
           autoComplete="new-password"
-          className={styles.input}
           required
           aria-describedby={
             state.fieldErrors?.confirmPassword ? 'confirm-error' : undefined

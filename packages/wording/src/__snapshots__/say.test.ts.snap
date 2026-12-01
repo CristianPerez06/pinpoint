@@ -269,6 +269,10 @@ auth.password
   Password
 auth.repeatPassword
   Repeat password
+auth.showPassword
+  Show password
+auth.hidePassword
+  Hide password
 auth.signIn
   Sign in
 auth.signingIn
@@ -1472,6 +1476,10 @@ auth.password
   Contraseña
 auth.repeatPassword
   Repetir contraseña
+auth.showPassword
+  Mostrar contraseña
+auth.hidePassword
+  Ocultar contraseña
 auth.signIn
   Iniciar sesión
 auth.signingIn

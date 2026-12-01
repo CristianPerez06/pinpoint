@@ -4,7 +4,7 @@ import { authFailureMessage } from '@pinpoint/supabase'
 import { message, type Message } from '@pinpoint/wording'
 import { useState } from 'react'
 
-import { AuthButton, AuthField } from '@/components/auth-screen'
+import { AuthButton, PasswordField } from '@/components/auth-screen'
 
 /**
  * A new password, typed twice — and, when changing one, the current one first.
@@ -55,28 +55,25 @@ export function NewPasswordForm({
   return (
     <>
       {askCurrent ? (
-        <AuthField
+        <PasswordField
           label={message('changePassword.current')}
           value={currentPassword}
           onChangeText={setCurrentPassword}
-          secureTextEntry
           autoComplete="current-password"
           error={fieldErrors.currentPassword}
         />
       ) : null}
-      <AuthField
+      <PasswordField
         label={message('reset.newPassword')}
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
         autoComplete="new-password"
         error={fieldErrors.password}
       />
-      <AuthField
+      <PasswordField
         label={message('auth.repeatPassword')}
         value={confirmPassword}
         onChangeText={setConfirmPassword}
-        secureTextEntry
         autoComplete="new-password"
         error={fieldErrors.confirmPassword}
       />

@@ -270,6 +270,9 @@ export const ENGLISH = {
   'auth.email': 'Email',
   'auth.password': 'Password',
   'auth.repeatPassword': 'Repeat password',
+  // The eye inside a password field, named by what pressing it will do.
+  'auth.showPassword': 'Show password',
+  'auth.hidePassword': 'Hide password',
   'auth.signIn': 'Sign in',
   'auth.signingIn': 'Signing in…',
   'auth.createAnAccount': 'Create an account',
