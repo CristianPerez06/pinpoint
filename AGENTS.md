@@ -142,6 +142,18 @@ placeholders.
 - **React and React Native are pinned to exact versions in both apps.** Two copies of
   either crash the bundle in ways that look unrelated to dependencies. CI fails on
   duplicates; upgrade both apps in the same change.
+- **TypeScript is installed twice, on purpose.** Every workspace that type-checks
+  declares `"@typescript/native": "npm:typescript@~7.0.2"` and `"typescript":
+  "npm:@typescript/typescript6@~6.0.2"`. `tsc` — what every `typecheck` script and CI
+  run — is TypeScript 7; TypeScript 6 installs its binary as `tsc6`, so the two never
+  collide. `require('typescript')` is TypeScript 6, because 7.0 ships no JavaScript
+  API and three tools here load the compiler as a library: `typescript-eslint` (our
+  lint is type-aware — `projectService` and `restrict-plus-operands`), `next build`'s
+  own type check, and Expo's config loader. Pointing `typescript` at 7 breaks the lint
+  and the web build. **Do not "fix" the alias.** It goes when a TypeScript 7 release
+  ships a library API and those three support it; `monorepo-structure` states the same
+  condition. The ranges are `~` on purpose: a minor release is the one that might bring
+  the API, and it should arrive in a change of its own, not on a lockfile refresh.
 - **MapLibre's tile worker cannot find itself under a bundler.** `maplibre-gl` v6 parses
   tiles in a module worker whose URL it derives from its own `import.meta.url`.
   Turbopack emits that worker as a content-hashed asset under `/_next/static/media/`
