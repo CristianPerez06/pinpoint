@@ -5,9 +5,9 @@
 ### 🔗 Ticket
 
 <!-- Optional. Link the issue or task this came from. Delete this section if there is none. -->
-<!-- An issue of this repo (`#26` or the full URL) moves itself to "Done" on the Project when the PR merges — see .github/workflows/ticket-to-done.yml. -->
+<!-- Write it as `Closes #26` (or `Closes <full URL>`). On merge, GitHub closes the issue — it only does that for a closing word — and .github/workflows/ticket-to-done.yml moves its card to "Done" on the Project. A bare `#26` moves the card and leaves the issue open. -->
 
-Ticket:
+Closes #
 
 ### 🧩 Type of change
 
