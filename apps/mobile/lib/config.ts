@@ -10,9 +10,9 @@
  *                side, so a secret has nowhere safe to live in this app at all.
  *
  * Every variable below is publishable. The Supabase publishable key is meant
- * to ship in clients and is constrained by row-level security; the secret
- * (service_role) key bypasses it entirely and MUST NOT be given an
- * EXPO_PUBLIC_ prefix. The Stadia Maps key is publishable because its free
+ * to ship in clients and is constrained by row-level security; the secret key
+ * (sb_secret_…, or the legacy service_role key) bypasses it entirely and MUST
+ * NOT be given an EXPO_PUBLIC_ prefix. The Stadia Maps key is publishable because its free
  * plan stops at its allowance rather than billing: a key taken out of the app
  * can spend that month's routes and nothing else.
  */
