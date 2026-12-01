@@ -69,9 +69,11 @@ Stop and explain instead of guessing if any of these fails:
 
    - **🎯 What does this PR do?** — 1–2 sentences on the change and its intent. Read the
      diff, not just the commit subjects. Describe the change, not "this PR".
-   - **🔗 Ticket** — fill in only if the branch, commits or the user mention an issue.
-     Otherwise delete the whole section; an empty "Ticket:" line looks like an oversight
-     and the ticket→Done workflow reads this section.
+   - **🔗 Ticket** — fill in only if the branch, commits or the user mention an issue,
+     as `Closes #<n>`. The closing word is what makes GitHub close the issue on merge; a
+     bare `#<n>` only moves its card to Done and leaves the issue open. Otherwise delete
+     the whole section; an empty "Closes #" line looks like an oversight and the
+     ticket→Done workflow reads this section.
    - **🧩 Type of change** — tick exactly one, from the dominant commit type.
    - **📐 OpenSpec** — if the diff touches `openspec/`, name the change and tick what is
      genuinely true. **Verify each box rather than ticking it optimistically**: check the
