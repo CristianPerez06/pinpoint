@@ -104,6 +104,58 @@
   border-color: var(--pp-danger);
 }
 
+/*
+ * A password box and the eye that shows what was typed in it. The eye sits over
+ * the right end of the box, and the box keeps that end clear so text never runs
+ * under it. `inkMuted` clears the 3:1 floor for a drawn mark on the box's fill
+ * and on its focused fill, on both grounds.
+ */
+.password {
+  position: relative;
+  display: block;
+}
+
+.password .input {
+  padding-right: 44px;
+}
+
+/* Edge draws a reveal eye of its own; one per box is enough. */
+.password .input::-ms-reveal {
+  display: none;
+}
+
+.eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pp-radius-sm);
+  background: transparent;
+  color: var(--pp-ink-muted);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.eye:hover {
+  color: var(--pp-ink);
+}
+
+.eye:focus-visible {
+  outline: 2px solid var(--pp-accent);
+  outline-offset: -2px;
+}
+
+.eye svg {
+  width: 18px;
+  height: 18px;
+}
+
 .fieldError {
   font-size: var(--pp-type-note-size);
   font-weight: 550;

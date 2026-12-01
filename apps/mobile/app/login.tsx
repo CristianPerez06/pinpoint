@@ -17,6 +17,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { PasswordField } from '@/components/auth-screen'
 import { config } from '@/lib/config'
 import { useSay } from '@/lib/language'
 import { useSession } from '@/lib/session'
@@ -183,24 +184,13 @@ export default function LoginScreen() {
             ) : null}
           </View>
 
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: theme.colour.inkMuted }]}>
-              {say(message('auth.password'))}
-            </Text>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="current-password"
-              placeholderTextColor={theme.colour.inkMuted}
-              style={field}
-            />
-            {fieldErrors.password ? (
-              <Text style={[styles.fieldError, { color: theme.colour.danger }]}>
-                {say(fieldErrors.password)}
-              </Text>
-            ) : null}
-          </View>
+          <PasswordField
+            label={message('auth.password')}
+            value={password}
+            onChangeText={setPassword}
+            autoComplete="current-password"
+            error={fieldErrors.password}
+          />
 
           {config.passwordChanges ? (
             <>

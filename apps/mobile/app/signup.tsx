@@ -17,6 +17,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { PasswordField } from '@/components/auth-screen'
 import { useSay } from '@/lib/language'
 import { useSession } from '@/lib/session'
 import { supabase } from '@/lib/supabase'
@@ -31,10 +32,11 @@ import { fieldRole, role } from '@/lib/type'
  * card and three colours — extracting it would buy a component and cost the
  * ability to change either screen without reading the other.
  *
- * The fields are written out here rather than taken from `components/ui.tsx`,
+ * The email field is written out here rather than taken from `components/ui.tsx`,
  * which is not the same decision. `TextField` there takes no `secureTextEntry`
- * and no `autoComplete`, so two of these three could not use it, and teaching it
- * those props changes a component four other forms already render.
+ * and no `autoComplete`, and teaching it those props changes a component four
+ * other forms already render. The two password fields are `PasswordField`, the
+ * one every password on the phone uses, so each has its eye.
  *
  * Everything below the input handling is `@pinpoint/auth`: `signUp` validates
  * against the schema web validates against, reports failures in the same
@@ -180,43 +182,21 @@ export default function SignupScreen() {
             ) : null}
           </View>
 
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: theme.colour.inkMuted }]}>
-              {say(message('auth.password'))}
-            </Text>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="new-password"
-              placeholderTextColor={theme.colour.inkMuted}
-              style={field}
-            />
-            {fieldErrors.password ? (
-              <Text style={[styles.fieldError, { color: theme.colour.danger }]}>
-                {say(fieldErrors.password)}
-              </Text>
-            ) : null}
-          </View>
+          <PasswordField
+            label={message('auth.password')}
+            value={password}
+            onChangeText={setPassword}
+            autoComplete="new-password"
+            error={fieldErrors.password}
+          />
 
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: theme.colour.inkMuted }]}>
-              {say(message('auth.repeatPassword'))}
-            </Text>
-            <TextInput
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-              autoComplete="new-password"
-              placeholderTextColor={theme.colour.inkMuted}
-              style={field}
-            />
-            {fieldErrors.confirmPassword ? (
-              <Text style={[styles.fieldError, { color: theme.colour.danger }]}>
-                {say(fieldErrors.confirmPassword)}
-              </Text>
-            ) : null}
-          </View>
+          <PasswordField
+            label={message('auth.repeatPassword')}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            autoComplete="new-password"
+            error={fieldErrors.confirmPassword}
+          />
 
           <Pressable
             onPress={submit}

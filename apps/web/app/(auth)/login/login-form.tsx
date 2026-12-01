@@ -8,6 +8,7 @@ import { type AuthFormState, signInAction } from '@/app/_actions/auth'
 import { useSay } from '@/app/_components/language'
 import { config } from '@/lib/config'
 
+import { PasswordField } from '../_components/password-field'
 import styles from '../auth.module.css'
 
 const INITIAL: AuthFormState = {}
@@ -51,13 +52,11 @@ export function LoginForm() {
         <label htmlFor="password" className={styles.label}>
           {words(message('auth.password'))}
         </label>
-        <input
+        <PasswordField
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
           required
-          className={styles.input}
           aria-invalid={state.fieldErrors?.password !== undefined}
           aria-describedby={
             state.fieldErrors?.password ? 'password-error' : undefined
