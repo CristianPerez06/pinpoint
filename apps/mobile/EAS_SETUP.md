@@ -166,8 +166,9 @@ pnpm --filter mobile exec eas env:create \
 
 Repeat for the two keys. `plaintext` is correct for all three: Expo inlines `EXPO_PUBLIC_*` into
 the JS bundle that ships inside the installed app, so there is nothing here to hide from
-a build log that is not already extractable from the APK. A `service_role` key must
-never be given the prefix and so can never be one of these.
+a build log that is not already extractable from the APK. A secret key (`sb_secret_…`,
+or the legacy `service_role` key) must never be given the prefix and so can never be
+one of these.
 
 ```bash
 pnpm --filter mobile exec eas env:list --environment production --format short

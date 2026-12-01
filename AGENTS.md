@@ -115,9 +115,11 @@ read at a call site skips validation and reintroduces the failure this prevents.
 
 - `NEXT_PUBLIC_*` / `EXPO_PUBLIC_*` are **inlined into shipped bundles**. Anyone with
   the site or the installed app can read them. Only publishable values get the prefix.
-- The Supabase **secret (service_role)** key bypasses row-level security entirely. It
-  must never carry a public prefix, and must never be read from code that can reach a
-  client bundle.
+- The Supabase **secret key** (`sb_secret_…`, or the legacy `service_role` key)
+  bypasses row-level security entirely. It must never carry a public prefix, and must
+  never be read from code that can reach a client bundle. The apps ship the
+  publishable key (`sb_publishable_…`); the legacy JWT keys are disabled on the live
+  project and stay that way.
 - Required values are validated at startup and fail naming the variable. Never write
   `process.env.X!` — the `!` defers a missing variable into an unrelated-looking error
   somewhere downstream.

@@ -7,10 +7,12 @@ export type PinpointClient = SupabaseClient<Database>
 export interface SupabaseCredentials {
   url: string
   /**
-   * The publishable (anon) key. It is protected by row-level security and is
-   * safe to embed in a shipped client bundle.
+   * The publishable key (`sb_publishable_…`). It is protected by row-level
+   * security and is safe to embed in a shipped client bundle. A request carrying
+   * it with no session acts as the `anon` database role.
    *
-   * The secret (service_role) key bypasses row-level security entirely and MUST
+   * The secret key (`sb_secret_…`, or the legacy `service_role` key) bypasses
+   * row-level security entirely and MUST
    * NOT be passed here — nothing constructed by this factory is guaranteed to
    * stay off a client.
    */

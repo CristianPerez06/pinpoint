@@ -68,6 +68,10 @@ cp apps/mobile/.env.example apps/mobile/.env
 # then fill both in
 ```
 
+The Supabase key both apps take is the **publishable** key (`sb_publishable_…`), from
+Supabase → Project Settings → API Keys. Never paste a secret key (`sb_secret_…`) into
+either file.
+
 Each app validates its configuration at startup and fails naming the variable that's
 missing, so a half-filled file tells you exactly what it needs.
 

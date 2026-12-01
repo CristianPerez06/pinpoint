@@ -11,16 +11,16 @@
  *                who loads the site. Only values that are safe published may
  *                carry the NEXT_PUBLIC_ prefix.
  *   secret       Never prefixed, never read from code that can reach the
- *                client. There are none yet; when one arrives (a service_role
- *                key, say) it goes in a separate server-only module.
+ *                client. There are none yet; when one arrives (a Supabase
+ *                secret key, say) it goes in a separate server-only module.
  *
  * Every variable below is publishable. The Supabase publishable key is designed
  * to ship in clients and is constrained by row-level security. The Stadia Maps
  * key is publishable because its free plan stops at its allowance rather than
  * billing: a key read out of the bundle can spend that month's routes and
- * nothing else. The secret
- * (service_role) key bypasses row-level security entirely and MUST NOT be given
- * a NEXT_PUBLIC_ prefix under any circumstances.
+ * nothing else. The secret key (sb_secret_…, or the legacy service_role key)
+ * bypasses row-level security entirely and MUST NOT be given a NEXT_PUBLIC_
+ * prefix under any circumstances.
  */
 
 function required(name: string, value: string | undefined): string {
