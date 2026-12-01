@@ -28,5 +28,5 @@
 
 - [x] 6.1 Add a "TypeScript — two compilers, on purpose" entry to `CLAUDE.md` § Gotchas: what each version is for, why the alias must not be "fixed", and that it ends when a TS 7 release ships a library interface the tools support; verified by reading it back against the new `monorepo-structure` requirement.
 - [x] 6.2 Run `pnpm verify` and verify it passes end to end.
-- [ ] 6.3 Re-time the commands from 1.1 and record the after figures next to the before figures; after CI runs on the PR, record the "Lint & typecheck" job duration next to 1.2.
+- [x] 6.3 Re-time the commands from 1.1 and record the after figures next to the before figures; after CI runs on the PR, record the "Lint & typecheck" job duration next to 1.2.
 - [x] 6.4 Run `openspec validate typescript-7 --strict` and verify it passes.
