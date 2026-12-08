@@ -38,7 +38,7 @@ import { PeopleSheet } from '@/components/people-sheet'
 import { TripSheet } from '@/components/trip-sheet'
 import { askMapToShow } from '@/lib/calendar-detour'
 import { useSay } from '@/lib/language'
-import { supabase } from '@/lib/supabase'
+import { db } from '@/lib/backend'
 import { useDayOrdering } from '@/lib/use-day-ordering'
 import { dayOrderSaved, useDayOrders } from '@/lib/use-day-orders'
 import { useActiveAgain } from '@/lib/use-active-again'
@@ -113,16 +113,16 @@ export function TripCalendar({
    * edit form's chooser, and a city renamed on the map would otherwise stay stale
    * here.
    */
-  const markerQuery = useQuery(() => fetchTripMarkers(supabase, trip.id), [trip.id], {
+  const markerQuery = useQuery(() => fetchTripMarkers(db, trip.id), [trip.id], {
     keep: `markers-${trip.id}`,
   })
-  const cityQuery = useQuery(() => fetchTripCities(supabase, trip.id), [trip.id], {
+  const cityQuery = useQuery(() => fetchTripCities(db, trip.id), [trip.id], {
     keep: `cities-${trip.id}`,
   })
-  const interestQuery = useQuery(() => fetchTripInterest(supabase, trip.id), [trip.id], {
+  const interestQuery = useQuery(() => fetchTripInterest(db, trip.id), [trip.id], {
     keep: `interest-${trip.id}`,
   })
-  const memberQuery = useQuery(() => fetchTripMembers(supabase, trip.id), [trip.id], {
+  const memberQuery = useQuery(() => fetchTripMembers(db, trip.id), [trip.id], {
     keep: `members-${trip.id}`,
   })
 
@@ -227,7 +227,7 @@ export function TripCalendar({
     dayOrders: dayOrderQuery.rows,
     setDayOrders: dayOrderQuery.set,
     save: async (each, markerIds) => {
-      const outcome = await saveDayOrder(supabase, trip.id, each, markerIds)
+      const outcome = await saveDayOrder(db, trip.id, each, markerIds)
       if (outcome.ok) dayOrderSaved(trip.id, outcome.data)
       return outcome
     },
@@ -274,7 +274,7 @@ export function TripCalendar({
     setConflict(null)
 
     const outcome = await updateMarker(
-      supabase,
+      db,
       editing.id,
       values,
       // The version this edit was based on, captured when the form opened.
@@ -311,7 +311,7 @@ export function TripCalendar({
     // be made to say this about the place it is about.
     setRemovingId(marker.id)
 
-    const outcome = await deleteMarker(supabase, marker.id)
+    const outcome = await deleteMarker(db, marker.id)
     setRemovingId(null)
     if (!outcome.ok) {
       setProblem(
@@ -339,7 +339,7 @@ export function TripCalendar({
       return
     }
 
-    const outcome = await setMarkerVisited(supabase, marker.id, visited)
+    const outcome = await setMarkerVisited(db, marker.id, visited)
     if (!outcome.ok) {
       markerQuery.set(() => previous)
       setProblem(
@@ -380,7 +380,7 @@ export function TripCalendar({
       return
     }
 
-    const outcome = await recordInterest(supabase, {
+    const outcome = await recordInterest(db, {
       markerId: marker.id,
       memberId: ownMemberId,
       interested,
@@ -417,7 +417,7 @@ export function TripCalendar({
       return
     }
 
-    const outcome = await withdrawInterest(supabase, marker.id, ownMemberId)
+    const outcome = await withdrawInterest(db, marker.id, ownMemberId)
     if (!outcome.ok) {
       interestQuery.set(() => previous)
       setProblem(

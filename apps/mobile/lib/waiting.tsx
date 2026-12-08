@@ -23,7 +23,7 @@ import {
 import { useOnline } from '@/lib/connectivity'
 import { readKeptText, writeNow } from '@/lib/kept'
 import { useSession } from '@/lib/session'
-import { supabase } from '@/lib/supabase'
+import { db } from '@/lib/backend'
 
 /**
  * Taps made with no signal, waiting to be sent (`offline-use`).
@@ -157,10 +157,10 @@ export function WaitingProvider({ children }: { children: ReactNode }) {
 async function send(tap: WaitingTap): Promise<'done' | 'unreachable'> {
   const outcome =
     tap.kind === 'visited'
-      ? await setMarkerVisited(supabase, tap.markerId, tap.visited)
+      ? await setMarkerVisited(db, tap.markerId, tap.visited)
       : tap.interested === null
-        ? await withdrawInterest(supabase, tap.markerId, tap.memberId)
-        : await recordInterest(supabase, {
+        ? await withdrawInterest(db, tap.markerId, tap.memberId)
+        : await recordInterest(db, {
             markerId: tap.markerId,
             memberId: tap.memberId,
             interested: tap.interested,

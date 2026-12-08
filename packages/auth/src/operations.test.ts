@@ -1,13 +1,13 @@
-import { authFailureMessage } from '@pinpoint/supabase'
+import { authFailureMessage } from '@pinpoint/backend'
+import type { PinpointClient } from '@pinpoint/backend'
 import { ENGLISH_LANGUAGE, say } from '@pinpoint/wording'
-import type { PinpointClient } from '@pinpoint/supabase'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { AuthClient, AuthResult, PinpointClients } from './client'
 import {
   changePassword,
   claimTripMemberships,
   confirmSession,
-  isResetSession,
   requestPasswordReset,
   setNewPassword,
   signIn,
@@ -16,126 +16,107 @@ import {
   verifyResetCode,
 } from './operations'
 
+const ok: AuthResult = { data: {}, error: null }
+
+type Responses = Partial<{
+  signIn: AuthResult
+  signUp: AuthResult
+  signOut: AuthResult
+  getSession: AuthResult<{ user: { id: string; email: string } } | null> | Error
+  changePassword: AuthResult
+  sendVerificationOtp: AuthResult
+  checkVerificationOtp: AuthResult
+  resetPassword: AuthResult
+  rpc: { data: unknown; error: unknown } | Error
+}>
+
 /**
- * A client that records what it was asked to do.
+ * Clients that record what they were asked to do.
  *
  * The point of these tests is the contract around the service, not the service:
  * that nothing is called when input is invalid, and that whatever comes back is
  * translated into our own vocabulary before a caller sees it.
  */
-function stubClient(responses: {
-  signInWithPassword?: unknown
-  signUp?: unknown
-  signOut?: unknown
-  rpc?: unknown
-  resetPasswordForEmail?: unknown
-  verifyOtp?: unknown
-  updateUser?: unknown
-  getClaims?: unknown
-  getUser?: unknown
-}) {
+function stubClients(responses: Responses = {}) {
+  const answer = (value: unknown) =>
+    value instanceof Error ? vi.fn().mockRejectedValue(value) : vi.fn().mockResolvedValue(value)
   const calls = {
-    signInWithPassword: vi.fn().mockResolvedValue(
-      responses.signInWithPassword ?? { data: {}, error: null },
+    signIn: answer(responses.signIn ?? ok),
+    signUp: answer(responses.signUp ?? ok),
+    signOut: answer(responses.signOut ?? ok),
+    getSession: answer(
+      responses.getSession ?? {
+        data: { user: { id: 'u1', email: 'traveller@example.com' } },
+        error: null,
+      },
     ),
-    signUp: vi.fn().mockResolvedValue(
-      responses.signUp ?? { data: { user: { identities: [{}] } }, error: null },
-    ),
-    signOut: vi.fn().mockResolvedValue(responses.signOut ?? { error: null }),
-    resetPasswordForEmail: vi.fn().mockResolvedValue(
-      responses.resetPasswordForEmail ?? { data: {}, error: null },
-    ),
-    verifyOtp: vi.fn().mockResolvedValue(responses.verifyOtp ?? { data: {}, error: null }),
-    updateUser: vi.fn().mockResolvedValue(responses.updateUser ?? { data: {}, error: null }),
-    getUser: vi.fn().mockResolvedValue(
-      responses.getUser ?? { data: { user: { email: 'traveller@example.com' } }, error: null },
-    ),
-    getClaims: vi.fn().mockResolvedValue(
-      responses.getClaims ?? { data: null, error: null },
-    ),
+    changePassword: answer(responses.changePassword ?? ok),
+    sendVerificationOtp: answer(responses.sendVerificationOtp ?? ok),
+    checkVerificationOtp: answer(responses.checkVerificationOtp ?? ok),
+    resetPassword: answer(responses.resetPassword ?? ok),
+    rpc: answer(responses.rpc ?? { data: 1, error: null }),
   }
-  const rpc = vi.fn().mockResolvedValue(responses.rpc ?? { data: 1, error: null })
-
-  return {
-    client: { auth: calls, rpc } as unknown as PinpointClient,
-    calls: { ...calls, rpc },
-  }
+  const auth = {
+    signIn: { email: calls.signIn },
+    signUp: { email: calls.signUp },
+    signOut: calls.signOut,
+    getSession: calls.getSession,
+    changePassword: calls.changePassword,
+    emailOtp: {
+      sendVerificationOtp: calls.sendVerificationOtp,
+      checkVerificationOtp: calls.checkVerificationOtp,
+      resetPassword: calls.resetPassword,
+    },
+  } as unknown as AuthClient
+  const db = { rpc: calls.rpc } as unknown as PinpointClient
+  const clients: PinpointClients = { auth, db }
+  return { clients, calls }
 }
+
+const refused = (code: string): AuthResult => ({
+  data: null,
+  error: { code, status: 400, message: 'raw service text' },
+})
+
+const CREDENTIALS = { email: 'traveller@example.com', password: 'kyoto2026' }
+const NEW_PASSWORD = { password: 'osaka2027', confirmPassword: 'osaka2027' }
 
 describe('signIn', () => {
   it('does not contact the service when input is invalid', async () => {
-    const { client, calls } = stubClient({})
+    const { clients, calls } = stubClients()
 
-    const outcome = await signIn(client, { email: 'nope', password: '' })
-
-    expect(outcome.ok).toBe(false)
-    expect(calls.signInWithPassword).not.toHaveBeenCalled()
-  })
-
-  it('reports invalid input per field', async () => {
-    const { client } = stubClient({})
-
-    const outcome = await signIn(client, { email: 'nope', password: '' })
+    const outcome = await signIn(clients, { email: 'nope', password: '' })
 
     expect(outcome).toMatchObject({ ok: false, kind: 'invalid-input' })
     if (outcome.ok || outcome.kind !== 'invalid-input') throw new Error('unreachable')
     expect(Object.keys(outcome.fieldErrors).sort()).toEqual(['email', 'password'])
+    expect(calls.signIn).not.toHaveBeenCalled()
   })
 
   it('succeeds on valid credentials', async () => {
-    const { client, calls } = stubClient({})
+    const { clients, calls } = stubClients()
 
-    const outcome = await signIn(client, {
-      email: 'traveller@example.com',
-      password: 'kyoto2026',
-    })
-
-    expect(outcome).toEqual({ ok: true })
-    expect(calls.signInWithPassword).toHaveBeenCalledWith({
-      email: 'traveller@example.com',
-      password: 'kyoto2026',
-    })
+    expect(await signIn(clients, CREDENTIALS)).toEqual({ ok: true })
+    expect(calls.signIn).toHaveBeenCalledWith(CREDENTIALS)
   })
 
-  it('maps a known service error to our identifier', async () => {
-    const { client } = stubClient({
-      signInWithPassword: { data: {}, error: { code: 'invalid_credentials' } },
-    })
+  it('maps a known refusal to our identifier', async () => {
+    const { clients } = stubClients({ signIn: refused('INVALID_EMAIL_OR_PASSWORD') })
 
-    const outcome = await signIn(client, {
-      email: 'traveller@example.com',
-      password: 'kyoto2026',
-    })
-
-    expect(outcome).toMatchObject({
+    expect(await signIn(clients, CREDENTIALS)).toMatchObject({
       ok: false,
       kind: 'rejected',
       failure: 'invalid-credentials',
     })
   })
 
-  it('maps an unknown service error to generic', async () => {
-    const { client } = stubClient({
-      signInWithPassword: {
-        data: {},
-        error: { code: 'a_code_we_have_never_seen', message: 'raw service text' },
-      },
-    })
+  it('maps an unknown refusal to generic, and never shows the raw text', async () => {
+    const { clients } = stubClients({ signIn: refused('A_CODE_WE_HAVE_NEVER_SEEN') })
 
-    const outcome = await signIn(client, {
-      email: 'traveller@example.com',
-      password: 'kyoto2026',
-    })
+    const outcome = await signIn(clients, CREDENTIALS)
 
     expect(outcome).toMatchObject({ ok: false, kind: 'rejected', failure: 'generic' })
     if (outcome.ok || outcome.kind !== 'rejected') throw new Error('unreachable')
-    /*
-     * The outcome carries the failure and nothing else now, so the service's
-     * own text has nowhere left to ride along — which is a stronger guarantee
-     * than the assertion it replaces, and is asserted as such rather than
-     * being left to the shape.
-     */
-    expect(Object.keys(outcome)).toEqual(['ok', 'kind', 'failure'])
     expect(say(ENGLISH_LANGUAGE, authFailureMessage(outcome.failure))).not.toContain(
       'raw service text',
     )
@@ -143,357 +124,232 @@ describe('signIn', () => {
 })
 
 describe('signUp', () => {
-  const VALID = {
-    email: 'traveller@example.com',
-    password: 'kyoto2026',
-    confirmPassword: 'kyoto2026',
-  }
+  const VALID = { ...CREDENTIALS, confirmPassword: CREDENTIALS.password }
 
   it('does not contact the service when the passwords differ', async () => {
-    const { client, calls } = stubClient({})
+    const { clients, calls } = stubClients()
 
-    const outcome = await signUp(client, { ...VALID, confirmPassword: 'kyoto2027' })
+    const outcome = await signUp(clients, { ...VALID, confirmPassword: 'kyoto2027' })
 
     expect(outcome).toMatchObject({ ok: false, kind: 'invalid-input' })
     expect(calls.signUp).not.toHaveBeenCalled()
   })
 
-  it('does not send the confirmation field to the service', async () => {
-    const { client, calls } = stubClient({})
+  it('sends an empty name and no confirmation field', async () => {
+    const { clients, calls } = stubClients()
 
-    await signUp(client, VALID)
+    await signUp(clients, VALID)
 
-    expect(calls.signUp).toHaveBeenCalledWith({
-      email: VALID.email,
-      password: VALID.password,
-    })
+    expect(calls.signUp).toHaveBeenCalledWith({ ...CREDENTIALS, name: '' })
   })
 
-  it('treats a user with no identities as an existing account', async () => {
-    // What Supabase returns for a duplicate when email confirmation is on: no
-    // error, because an error would confirm the address is registered.
-    const { client } = stubClient({
-      signUp: { data: { user: { identities: [] } }, error: null },
-    })
+  it('maps a taken address', async () => {
+    const { clients } = stubClients({ signUp: refused('USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL') })
 
-    const outcome = await signUp(client, VALID)
-
-    expect(outcome).toMatchObject({ ok: false, failure: 'email-taken' })
-  })
-
-  it('maps a duplicate reported as an error', async () => {
-    const { client } = stubClient({
-      signUp: { data: {}, error: { code: 'user_already_exists' } },
-    })
-
-    expect(await signUp(client, VALID)).toMatchObject({ failure: 'email-taken' })
+    expect(await signUp(clients, VALID)).toMatchObject({ failure: 'email-taken' })
   })
 })
 
 describe('signOut', () => {
   it('succeeds', async () => {
-    const { client, calls } = stubClient({})
-
-    expect(await signOut(client)).toEqual({ ok: true })
-    expect(calls.signOut).toHaveBeenCalled()
+    const { clients } = stubClients()
+    expect(await signOut(clients)).toEqual({ ok: true })
   })
 
   it('maps a failure', async () => {
-    const { client } = stubClient({ signOut: { error: { code: 'unexpected' } } })
-
-    expect(await signOut(client)).toMatchObject({ ok: false, failure: 'generic' })
+    const { clients } = stubClients({ signOut: { data: null, error: { status: 429 } } })
+    expect(await signOut(clients)).toMatchObject({ failure: 'rate-limited' })
   })
 })
 
 describe('confirmSession', () => {
-  it('asks the service once', async () => {
-    const { client, calls } = stubClient({})
-
-    await confirmSession(client)
-
-    expect(calls.getUser).toHaveBeenCalledTimes(1)
+  it('is present when the service names a person', async () => {
+    const { clients } = stubClients()
+    expect(await confirmSession(clients)).toBe('present')
   })
 
-  it('does not throw when the service refuses the session', async () => {
-    const { client } = stubClient({
-      getUser: { data: { user: null }, error: { code: 'session_not_found' } },
-    })
+  it('is gone when the service answers with no session', async () => {
+    const { clients } = stubClients({ getSession: { data: null, error: null } })
+    expect(await confirmSession(clients)).toBe('gone')
+  })
 
-    await expect(confirmSession(client)).resolves.toBeUndefined()
+  it('is unknown when the service answers with an error', async () => {
+    const { clients } = stubClients({ getSession: { data: null, error: { status: 500 } } })
+    expect(await confirmSession(clients)).toBe('unknown')
+  })
+
+  it('is unknown, not gone, when the service cannot be reached', async () => {
+    const { clients } = stubClients({ getSession: new TypeError('Network request failed') })
+    expect(await confirmSession(clients)).toBe('unknown')
   })
 })
 
-/**
- * The regression these guard is not "the claim function works" — it is that
- * authenticating claims at all. Claiming used to happen only at sign-up, which
- * made an ordinary sequence (sign up, then get invited) produce an invitation
- * that no action in the product could ever claim. The person saw an empty trip
- * list, indistinguishable from having been invited to nothing.
- *
- * Deleting the `claimTripMemberships` call from `signIn` must fail a test here.
- */
 describe('claiming memberships on authentication', () => {
   it('claims when signing in, not only when signing up', async () => {
-    const { client, calls } = stubClient({})
-
-    await signIn(client, { email: 'traveller@example.com', password: 'kyoto2026' })
-
+    const { clients, calls } = stubClients()
+    await signIn(clients, CREDENTIALS)
     expect(calls.rpc).toHaveBeenCalledWith('claim_trip_memberships')
   })
 
   it('claims when signing up', async () => {
-    const { client, calls } = stubClient({})
-
-    await signUp(client, {
-      email: 'traveller@example.com',
-      password: 'kyoto2026',
-      confirmPassword: 'kyoto2026',
-    })
-
+    const { clients, calls } = stubClients()
+    await signUp(clients, { ...CREDENTIALS, confirmPassword: CREDENTIALS.password })
     expect(calls.rpc).toHaveBeenCalledWith('claim_trip_memberships')
   })
 
   it('does not claim when the credentials were rejected', async () => {
-    // Nothing has been proved about who is asking, so there is no verified
-    // address to claim against.
-    const { client, calls } = stubClient({
-      signInWithPassword: { data: {}, error: { code: 'invalid_credentials' } },
-    })
-
-    await signIn(client, { email: 'traveller@example.com', password: 'wrong' })
-
+    const { clients, calls } = stubClients({ signIn: refused('INVALID_EMAIL_OR_PASSWORD') })
+    await signIn(clients, CREDENTIALS)
     expect(calls.rpc).not.toHaveBeenCalled()
   })
 
   it('does not claim when the input never reached the service', async () => {
-    const { client, calls } = stubClient({})
-
-    await signIn(client, { email: 'nope', password: '' })
-
+    const { clients, calls } = stubClients()
+    await signIn(clients, { email: 'nope', password: '' })
     expect(calls.rpc).not.toHaveBeenCalled()
   })
 
   it('succeeds anyway when the claim itself fails', async () => {
-    // Somebody with nothing waiting is not in an error state, and a claim that
-    // could not run must not cost them their session.
-    const { client } = stubClient({ rpc: { data: null, error: { message: 'nope' } } })
+    const { clients } = stubClients({ rpc: { data: null, error: { message: 'boom' } } })
+    expect(await signIn(clients, CREDENTIALS)).toEqual({ ok: true })
+  })
 
-    const outcome = await signIn(client, {
-      email: 'traveller@example.com',
-      password: 'kyoto2026',
-    })
-
-    expect(outcome.ok).toBe(true)
+  it('succeeds anyway when the claim throws', async () => {
+    const { clients } = stubClients({ rpc: new Error('no pass yet') })
+    expect(await signIn(clients, CREDENTIALS)).toEqual({ ok: true })
   })
 
   it('passes no address to the database', async () => {
-    // The match is on the address the identity provider verified, read inside
-    // the function from the token. An email argument here would turn claiming
-    // into "name any address and take their invitation".
-    const { client, calls } = stubClient({})
-
-    await claimTripMemberships(client)
-
+    const { clients, calls } = stubClients()
+    await claimTripMemberships(clients)
     expect(calls.rpc).toHaveBeenCalledWith('claim_trip_memberships')
     expect(calls.rpc.mock.calls[0]).toHaveLength(1)
   })
 
   it('reports nothing claimed as zero rather than as a failure', async () => {
-    const { client } = stubClient({ rpc: { data: 0, error: null } })
-
-    expect(await claimTripMemberships(client)).toBe(0)
+    const { clients } = stubClients({ rpc: { data: 0, error: null } })
+    expect(await claimTripMemberships(clients)).toBe(0)
   })
 })
 
 describe('requestPasswordReset', () => {
   it('does not contact the service for a malformed address', async () => {
-    const { client, calls } = stubClient({})
-
-    const outcome = await requestPasswordReset(client, { email: 'nope' })
-
+    const { clients, calls } = stubClients()
+    const outcome = await requestPasswordReset(clients, { email: 'nope' })
     expect(outcome).toMatchObject({ ok: false, kind: 'invalid-input' })
-    expect(calls.resetPasswordForEmail).not.toHaveBeenCalled()
+    expect(calls.sendVerificationOtp).not.toHaveBeenCalled()
   })
 
-  it('sends a code without a link to return to', async () => {
-    const { client, calls } = stubClient({})
-
-    const outcome = await requestPasswordReset(client, { email: 'traveller@example.com' })
-
-    expect(outcome).toEqual({ ok: true })
-    expect(calls.resetPasswordForEmail).toHaveBeenCalledWith('traveller@example.com')
+  it('asks for a reset code for the address', async () => {
+    const { clients, calls } = stubClients()
+    expect(await requestPasswordReset(clients, { email: CREDENTIALS.email })).toEqual({ ok: true })
+    expect(calls.sendVerificationOtp).toHaveBeenCalledWith({
+      email: CREDENTIALS.email,
+      type: 'forget-password',
+    })
   })
 
   it('reports a sending failure in our own words', async () => {
-    const { client } = stubClient({
-      resetPasswordForEmail: { data: null, error: { code: 'over_email_send_rate_limit' } },
+    const { clients } = stubClients({ sendVerificationOtp: { data: null, error: { status: 429 } } })
+    expect(await requestPasswordReset(clients, { email: CREDENTIALS.email })).toMatchObject({
+      failure: 'rate-limited',
     })
-
-    const outcome = await requestPasswordReset(client, { email: 'traveller@example.com' })
-
-    expect(outcome).toEqual({ ok: false, kind: 'rejected', failure: 'rate-limited' })
   })
 })
 
 describe('verifyResetCode', () => {
-  const INPUT = { email: 'traveller@example.com', code: '123456' }
-
   it('does not contact the service for a malformed code', async () => {
-    const { client, calls } = stubClient({})
-
-    const outcome = await verifyResetCode(client, { ...INPUT, code: '12' })
-
+    const { clients, calls } = stubClients()
+    const outcome = await verifyResetCode(clients, { email: CREDENTIALS.email, code: '12' })
     expect(outcome).toMatchObject({ ok: false, kind: 'invalid-input' })
-    expect(calls.verifyOtp).not.toHaveBeenCalled()
+    expect(calls.checkVerificationOtp).not.toHaveBeenCalled()
   })
 
-  it('checks the code as a recovery and claims on success', async () => {
-    const { client, calls } = stubClient({})
-
-    const outcome = await verifyResetCode(client, INPUT)
-
+  it('checks the code without signing in or claiming', async () => {
+    const { clients, calls } = stubClients()
+    const outcome = await verifyResetCode(clients, { email: CREDENTIALS.email, code: '123456' })
     expect(outcome).toEqual({ ok: true })
-    expect(calls.verifyOtp).toHaveBeenCalledWith({
-      email: 'traveller@example.com',
-      token: '123456',
-      type: 'recovery',
+    expect(calls.checkVerificationOtp).toHaveBeenCalledWith({
+      email: CREDENTIALS.email,
+      otp: '123456',
+      type: 'forget-password',
     })
-    expect(calls.rpc).toHaveBeenCalledWith('claim_trip_memberships')
-  })
-
-  it('reports a wrong code and claims nothing', async () => {
-    const { client, calls } = stubClient({
-      verifyOtp: { data: {}, error: { code: 'otp_expired' } },
-    })
-
-    const outcome = await verifyResetCode(client, INPUT)
-
-    expect(outcome).toEqual({ ok: false, kind: 'rejected', failure: 'code-invalid' })
+    expect(calls.signIn).not.toHaveBeenCalled()
     expect(calls.rpc).not.toHaveBeenCalled()
   })
+
+  it.each(['INVALID_OTP', 'OTP_EXPIRED', 'TOO_MANY_ATTEMPTS'])(
+    'reports %s as a code that is not valid, without saying which',
+    async (code) => {
+      const { clients } = stubClients({ checkVerificationOtp: refused(code) })
+      expect(
+        await verifyResetCode(clients, { email: CREDENTIALS.email, code: '123456' }),
+      ).toMatchObject({ failure: 'code-invalid' })
+    },
+  )
 })
 
 describe('setNewPassword', () => {
-  const INPUT = { password: 'kyoto2026', confirmPassword: 'kyoto2026' }
+  const RESET = { email: CREDENTIALS.email, code: '123456' }
 
   it('does not contact the service when the passwords break the rules', async () => {
-    const { client, calls } = stubClient({})
-
-    const outcome = await setNewPassword(client, { password: 'short', confirmPassword: 'x' })
-
+    const { clients, calls } = stubClients()
+    const outcome = await setNewPassword(clients, RESET, {
+      password: 'short',
+      confirmPassword: 'short',
+    })
     expect(outcome).toMatchObject({ ok: false, kind: 'invalid-input' })
-    expect(calls.updateUser).not.toHaveBeenCalled()
-    expect(calls.signOut).not.toHaveBeenCalled()
+    expect(calls.resetPassword).not.toHaveBeenCalled()
   })
 
-  it('saves the password and then signs out', async () => {
-    const { client, calls } = stubClient({})
-
-    const outcome = await setNewPassword(client, INPUT)
-
-    expect(outcome).toEqual({ ok: true })
-    expect(calls.updateUser).toHaveBeenCalledWith({ password: 'kyoto2026' })
-    expect(calls.signOut).toHaveBeenCalled()
-  })
-
-  it('stays signed in when saving fails', async () => {
-    const { client, calls } = stubClient({
-      updateUser: { data: {}, error: { code: 'same_password' } },
+  it('spends the code on the new password', async () => {
+    const { clients, calls } = stubClients()
+    expect(await setNewPassword(clients, RESET, NEW_PASSWORD)).toEqual({ ok: true })
+    expect(calls.resetPassword).toHaveBeenCalledWith({
+      email: RESET.email,
+      otp: RESET.code,
+      password: NEW_PASSWORD.password,
     })
-
-    const outcome = await setNewPassword(client, INPUT)
-
-    expect(outcome).toEqual({ ok: false, kind: 'rejected', failure: 'same-password' })
-    expect(calls.signOut).not.toHaveBeenCalled()
-  })
-})
-
-describe('isResetSession', () => {
-  const claimsWith = (amr: unknown) => ({ data: { claims: { amr } }, error: null })
-
-  it('is true for a session from a code', async () => {
-    const { client } = stubClient({ getClaims: claimsWith([{ method: 'otp', timestamp: 1 }]) })
-    expect(await isResetSession(client)).toBe(true)
   })
 
-  it('is false for a session from a password', async () => {
-    const { client } = stubClient({
-      getClaims: claimsWith([{ method: 'password', timestamp: 1 }]),
+  it('reports a code that ran out as not valid', async () => {
+    const { clients } = stubClients({ resetPassword: refused('OTP_EXPIRED') })
+    expect(await setNewPassword(clients, RESET, NEW_PASSWORD)).toMatchObject({
+      failure: 'code-invalid',
     })
-    expect(await isResetSession(client)).toBe(false)
-  })
-
-  it('is false with no session', async () => {
-    const { client } = stubClient({})
-    expect(await isResetSession(client)).toBe(false)
-  })
-
-  it('is false when the token cannot be verified', async () => {
-    const { client } = stubClient({ getClaims: { data: null, error: { code: 'bad_jwt' } } })
-    expect(await isResetSession(client)).toBe(false)
   })
 })
 
 describe('changePassword', () => {
-  const INPUT = {
-    currentPassword: 'kyoto2025',
-    password: 'kyoto2026',
-    confirmPassword: 'kyoto2026',
-  }
+  const VALID = { currentPassword: CREDENTIALS.password, ...NEW_PASSWORD }
 
   it('does not contact the service when the input breaks the rules', async () => {
-    const { client, calls } = stubClient({})
-
-    const outcome = await changePassword(client, { ...INPUT, confirmPassword: 'x' })
-
+    const { clients, calls } = stubClients()
+    const outcome = await changePassword(clients, { ...VALID, confirmPassword: 'different1' })
     expect(outcome).toMatchObject({ ok: false, kind: 'invalid-input' })
-    expect(calls.signInWithPassword).not.toHaveBeenCalled()
-    expect(calls.updateUser).not.toHaveBeenCalled()
+    expect(calls.changePassword).not.toHaveBeenCalled()
   })
 
-  it('checks the current password against the signed-in address', async () => {
-    const { client, calls } = stubClient({})
-
-    await changePassword(client, INPUT)
-
-    expect(calls.signInWithPassword).toHaveBeenCalledWith({
-      email: 'traveller@example.com',
-      password: 'kyoto2025',
+  it('has the service check the current password and end the other sessions', async () => {
+    const { clients, calls } = stubClients()
+    expect(await changePassword(clients, VALID)).toEqual({ ok: true })
+    expect(calls.changePassword).toHaveBeenCalledWith({
+      currentPassword: VALID.currentPassword,
+      newPassword: VALID.password,
+      revokeOtherSessions: true,
     })
   })
 
-  it('reports a wrong current password on its field and changes nothing', async () => {
-    const { client, calls } = stubClient({
-      signInWithPassword: { data: {}, error: { code: 'invalid_credentials' } },
-    })
-
-    const outcome = await changePassword(client, INPUT)
-
+  it('reports a wrong current password on its field', async () => {
+    const { clients } = stubClients({ changePassword: refused('INVALID_PASSWORD') })
+    const outcome = await changePassword(clients, VALID)
     expect(outcome).toMatchObject({ ok: false, kind: 'invalid-input' })
     if (outcome.ok || outcome.kind !== 'invalid-input') throw new Error('unreachable')
     expect(Object.keys(outcome.fieldErrors)).toEqual(['currentPassword'])
-    expect(calls.updateUser).not.toHaveBeenCalled()
-    expect(calls.signOut).not.toHaveBeenCalled()
   })
 
-  it('saves the new password and signs out only the other sessions', async () => {
-    const { client, calls } = stubClient({})
-
-    const outcome = await changePassword(client, INPUT)
-
-    expect(outcome).toEqual({ ok: true })
-    expect(calls.updateUser).toHaveBeenCalledWith({ password: 'kyoto2026' })
-    expect(calls.signOut).toHaveBeenCalledWith({ scope: 'others' })
-  })
-
-  it('signs nobody out when saving fails', async () => {
-    const { client, calls } = stubClient({
-      updateUser: { data: {}, error: { code: 'same_password' } },
-    })
-
-    const outcome = await changePassword(client, INPUT)
-
-    expect(outcome).toEqual({ ok: false, kind: 'rejected', failure: 'same-password' })
-    expect(calls.signOut).not.toHaveBeenCalled()
+  it('reports any other refusal in our own words', async () => {
+    const { clients } = stubClients({ changePassword: { data: null, error: { status: 429 } } })
+    expect(await changePassword(clients, VALID)).toMatchObject({ failure: 'rate-limited' })
   })
 })

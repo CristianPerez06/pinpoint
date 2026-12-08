@@ -85,7 +85,7 @@ import {
   WorkspaceChrome,
 } from '@/components/workspace-chrome'
 import { useSay } from '@/lib/language'
-import { supabase } from '@/lib/supabase'
+import { db } from '@/lib/backend'
 import { useDayOrders } from '@/lib/use-day-orders'
 import { useTheme } from '@/lib/theme'
 import { role } from '@/lib/type'
@@ -239,16 +239,16 @@ export function TripWorkspace({
    */
   const trips = tripQuery.rows
 
-  const markerQuery = useQuery(() => fetchTripMarkers(supabase, trip.id), [trip.id], {
+  const markerQuery = useQuery(() => fetchTripMarkers(db, trip.id), [trip.id], {
     keep: `markers-${trip.id}`,
   })
-  const cityQuery = useQuery(() => fetchTripCities(supabase, trip.id), [trip.id], {
+  const cityQuery = useQuery(() => fetchTripCities(db, trip.id), [trip.id], {
     keep: `cities-${trip.id}`,
   })
-  const interestQuery = useQuery(() => fetchTripInterest(supabase, trip.id), [trip.id], {
+  const interestQuery = useQuery(() => fetchTripInterest(db, trip.id), [trip.id], {
     keep: `interest-${trip.id}`,
   })
-  const memberQuery = useQuery(() => fetchTripMembers(supabase, trip.id), [trip.id], {
+  const memberQuery = useQuery(() => fetchTripMembers(db, trip.id), [trip.id], {
     keep: `members-${trip.id}`,
   })
 
@@ -632,7 +632,7 @@ export function TripWorkspace({
       return
     }
 
-    const outcome = await recordInterest(supabase, {
+    const outcome = await recordInterest(db, {
       markerId: marker.id,
       memberId: ownMemberId,
       interested,
@@ -670,7 +670,7 @@ export function TripWorkspace({
       return
     }
 
-    const outcome = await withdrawInterest(supabase, marker.id, ownMemberId)
+    const outcome = await withdrawInterest(db, marker.id, ownMemberId)
     if (!outcome.ok) {
       interestQuery.set(() => previous)
       setProblem(
@@ -694,7 +694,7 @@ export function TripWorkspace({
       return
     }
 
-    const outcome = await setMarkerVisited(supabase, marker.id, visited)
+    const outcome = await setMarkerVisited(db, marker.id, visited)
     if (!outcome.ok) {
       markerQuery.set(() => previous)
       setProblem(
@@ -902,7 +902,7 @@ export function TripWorkspace({
     const outcome =
       panel.kind === 'edit'
         ? await updateMarker(
-            supabase,
+            db,
             panel.marker.id,
             { ...values, lng: panel.position.lng, lat: panel.position.lat },
             // The version this edit was based on, captured when the form was
@@ -910,7 +910,7 @@ export function TripWorkspace({
             // here would make the check pass by construction.
             panel.marker.updatedAt,
           )
-        : await createMarker(supabase, {
+        : await createMarker(db, {
             ...values,
             tripId: trip.id,
             lng: panel.position.lng,
@@ -1011,7 +1011,7 @@ export function TripWorkspace({
     // confirms *is* the control — which is what `write-feedback` asks for.
     setRemovingId(marker.id)
 
-    const outcome = await deleteMarker(supabase, marker.id)
+    const outcome = await deleteMarker(db, marker.id)
     setRemovingId(null)
     if (!outcome.ok) {
       setProblem(
@@ -1041,7 +1041,7 @@ export function TripWorkspace({
   async function addCity(name: string, currency: string | null) {
     setProblem(null)
 
-    const outcome = await createCity(supabase, { tripId: trip.id, name, currency })
+    const outcome = await createCity(db, { tripId: trip.id, name, currency })
     if (!outcome.ok) {
       setProblem(
         outcome.kind === 'rejected'
@@ -1080,7 +1080,7 @@ export function TripWorkspace({
       rows.map((city) => (city.id === cityId ? { ...city, ...patch } : city)),
     )
 
-    const outcome = await updateCity(supabase, cityId, patch)
+    const outcome = await updateCity(db, cityId, patch)
     if (!outcome.ok) {
       cityQuery.set(() => previous)
       setProblem(
@@ -1112,7 +1112,7 @@ export function TripWorkspace({
     */
     const unassignsMarkers = markers.some((marker) => marker.cityId === cityId)
 
-    const outcome = await deleteCity(supabase, cityId)
+    const outcome = await deleteCity(db, cityId)
     if (!outcome.ok) {
       setProblem(
         outcome.kind === 'rejected'

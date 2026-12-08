@@ -1,6 +1,6 @@
 import { signIn } from '@pinpoint/auth'
 import type { FieldErrors } from '@pinpoint/core'
-import { authFailureMessage } from '@pinpoint/supabase'
+import { authFailureMessage } from '@pinpoint/backend'
 import { RADIUS, SPACE, TYPE } from '@pinpoint/tokens'
 import { message, type Message } from '@pinpoint/wording'
 import { Link, Redirect, useLocalSearchParams } from 'expo-router'
@@ -21,7 +21,7 @@ import { PasswordField } from '@/components/auth-screen'
 import { config } from '@/lib/config'
 import { useSay } from '@/lib/language'
 import { useSession } from '@/lib/session'
-import { supabase } from '@/lib/supabase'
+import { clients } from '@/lib/backend'
 import { useTheme } from '@/lib/theme'
 import { fieldRole, role } from '@/lib/type'
 
@@ -67,7 +67,7 @@ export default function LoginScreen() {
     setFieldErrors({})
     setFormError(null)
 
-    const outcome = await signIn(supabase, { email, password })
+    const outcome = await signIn(clients, { email, password })
 
     if (!outcome.ok) {
       if (outcome.kind === 'invalid-input') {

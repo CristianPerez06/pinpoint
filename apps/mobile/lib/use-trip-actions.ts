@@ -3,7 +3,7 @@ import { fetchTrips, inviteMember, removeMember, updateTrip } from '@pinpoint/da
 import { message, type Message } from '@pinpoint/wording'
 import { useState } from 'react'
 
-import { supabase } from '@/lib/supabase'
+import { db } from '@/lib/backend'
 import type { Query } from '@/lib/use-query'
 
 /**
@@ -101,7 +101,7 @@ export function useTripActions({
       rows.map((each) => (each.id === trip.id ? { ...each, name } : each)),
     )
 
-    const outcome = await updateTrip(supabase, trip.id, { name })
+    const outcome = await updateTrip(db, trip.id, { name })
     if (!outcome.ok) {
       trips.set(() => previous)
       report(
@@ -138,7 +138,7 @@ export function useTripActions({
       rows.map((each) => (each.id === trip.id ? { ...each, ...dates } : each)),
     )
 
-    const outcome = await updateTrip(supabase, trip.id, dates)
+    const outcome = await updateTrip(db, trip.id, dates)
     if (!outcome.ok) {
       trips.set(() => previous)
       if (outcome.kind === 'invalid-input') return outcome.fieldErrors
@@ -177,7 +177,7 @@ export function useTripActions({
   async function setTripArchived(tripId: string, value: boolean) {
     report(null)
 
-    const outcome = await updateTrip(supabase, tripId, { archived: value })
+    const outcome = await updateTrip(db, tripId, { archived: value })
     if (!outcome.ok) {
       report(
         outcome.kind === 'rejected'
@@ -205,7 +205,7 @@ export function useTripActions({
   async function revealArchived() {
     report(null)
 
-    const state = await fetchTrips(supabase, { includeArchived: true })
+    const state = await fetchTrips(db, { includeArchived: true })
     if (state.status === 'failed') {
       report(state.reason)
       return
@@ -222,7 +222,7 @@ export function useTripActions({
    * fact about the email box, not about the trip.
    */
   async function invite(displayName: string, email: string) {
-    const outcome = await inviteMember(supabase, {
+    const outcome = await inviteMember(db, {
       tripId: trip.id,
       displayName,
       email,
@@ -254,7 +254,7 @@ export function useTripActions({
    * who is genuinely on the trip.
    */
   async function removeInvitation(member: TripMember) {
-    const outcome = await removeMember(supabase, member.id)
+    const outcome = await removeMember(db, member.id)
     if (!outcome.ok) {
       return outcome.kind === 'invalid-input'
         ? message('member.removeFailed')

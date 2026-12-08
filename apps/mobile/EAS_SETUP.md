@@ -19,7 +19,7 @@ scratch — a new account, a second app — does not have to rediscover it.
 | Distribution | `internal` | Installable from a link or QR. No TestFlight, no Play Console, no paid account for Android. |
 | Android artifact | APK | Sideloadable directly. Play Store needs `app-bundle` instead. |
 | iOS artifact | Simulator `.app` | **Requires no Apple Developer membership.** A build for a physical iPhone does, because EAS provisions it ad-hoc. |
-| Environments | `production` only | One Supabase project, so one environment. Separate data would justify a second. |
+| Environments | `production` only | One Neon `production` branch, so one environment. Separate data would justify a second. |
 
 Apple Developer ($99/yr) is required only for iOS on real hardware. Google Play ($25
 once) is required only to publish — internal Android distribution needs neither.
@@ -129,7 +129,7 @@ node -e "const c=require('./apps/mobile/app.json').expo; console.log(c.owner, c.
 | `cli.version` | An older CLI gets a clear refusal instead of an unexplained build failure. |
 | `cli.appVersionSource: "remote"` | EAS owns `versionCode` and `buildNumber`; `app.json` keeps only the human-readable `version`. No commit every time a build number moves. |
 | `autoIncrement` | Stores reject a repeated build number. This is the cheap way never to meet that. |
-| `environment: "production"` | **Not redundant — load-bearing.** With `distribution: "internal"`, EAS's heuristic resolves the `preview` environment *regardless of the profile being named `production`*. Without this line the Supabase variables are simply absent, and `lib/config.ts` throws at startup naming one of them. **Learn the shape of this failure**: the build is green, the crash is at launch, and it reads as a bad build rather than a resolved environment. |
+| `environment: "production"` | **Not redundant — load-bearing.** With `distribution: "internal"`, EAS's heuristic resolves the `preview` environment *regardless of the profile being named `production`*. Without this line the Neon variables are simply absent, and `lib/config.ts` throws at startup naming one of them. **Learn the shape of this failure**: the build is green, the crash is at launch, and it reads as a bad build rather than a resolved environment. |
 | `node`, `pnpm` | EAS wants exact versions. `.nvmrc` says `22` and `packageManager` says `11.18.0`; these pin the builder to the same pair rather than to whatever its image defaults to. |
 | `ios.simulator: true` | Builds a simulator `.app`, which needs no Apple Developer account. Set `false` once enrolled. |
 | `android.buildType: "apk"` | Directly sideloadable. `app-bundle` for Play. |
@@ -149,8 +149,8 @@ The app reads exactly three, all declared in `apps/mobile/lib/config.ts`:
 
 | Variable | |
 |---|---|
-| `EXPO_PUBLIC_SUPABASE_URL` | The Supabase project URL. |
-| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable key. Row-level security is the boundary, not this key. |
+| `EXPO_PUBLIC_NEON_AUTH_URL` | The Neon Auth URL of the `production` branch. |
+| `EXPO_PUBLIC_NEON_DATA_API_URL` | The Data API URL of the same branch. Row-level security is the boundary, not this address. |
 | `EXPO_PUBLIC_STADIA_API_KEY` | The Stadia Maps key for street routes — the same one the laptop has as `NEXT_PUBLIC_STADIA_API_KEY`. The free plan stops at its monthly allowance rather than billing, which is what makes it safe to ship. |
 
 `apps/mobile/.env` is gitignored and **never reaches EAS** (see §7 for why). Without
@@ -159,16 +159,16 @@ these the build compiles and the app dies at launch.
 ```bash
 pnpm --filter mobile exec eas env:create \
   --environment production \
-  --name EXPO_PUBLIC_SUPABASE_URL \
+  --name EXPO_PUBLIC_NEON_AUTH_URL \
   --value '<value>' \
   --type string --visibility plaintext --scope project --non-interactive
 ```
 
-Repeat for the two keys. `plaintext` is correct for all three: Expo inlines `EXPO_PUBLIC_*` into
+Repeat for the other two. `plaintext` is correct for all three: Expo inlines `EXPO_PUBLIC_*` into
 the JS bundle that ships inside the installed app, so there is nothing here to hide from
-a build log that is not already extractable from the APK. A secret key (`sb_secret_…`,
-or the legacy `service_role` key) must never be given the prefix and so can never be
-one of these.
+a build log that is not already extractable from the APK. A database connection string must never be given the prefix and so can never be
+one of these. Neither Neon value is a secret: both are addresses, and the session
+cookie the app keeps is its own.
 
 ```bash
 pnpm --filter mobile exec eas env:list --environment production --format short
@@ -236,7 +236,7 @@ only by testing in this order:
 1. **Icon and name on the home screen.** Confirms the assets travelled with the upload.
 2. **The app opens without a red box.** A native module that failed to link shows here
    and nowhere earlier.
-3. **The login screen reaches Supabase.** Sign in with deliberately wrong credentials:
+3. **The login screen reaches Neon.** Sign in with deliberately wrong credentials:
    the right answer is an *invalid credentials* error. A **network** error means the
    variables are present but wrong. Their being *absent* cannot produce this — the app
    would already have crashed at step 2, naming the variable.
@@ -256,7 +256,7 @@ only by testing in this order:
 
 | Change | What to do |
 |---|---|
-| Supabase project moves, or the key is rotated | `eas env:update`. Builds already installed keep the old value until rebuilt. |
+| The Neon project or branch moves | `eas env:update`. Builds already installed keep the old value until rebuilt. |
 | A second environment (staging) appears | Create the variables again for it — EAS copies nothing between environments — and add a profile pointing at it. |
 | Publishing to Play Store | `android.buildType` → `app-bundle`, add a `submit` block. |
 | Publishing to the App Store, or testing on a real iPhone | Enrol in the Apple Developer Program, set `ios.simulator` → `false`. |

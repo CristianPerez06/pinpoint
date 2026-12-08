@@ -51,7 +51,7 @@ discussion, say so in one line and ask:
 > options, or should I decide?
 
 If the user says to decide, pick what's best and state the choice in one line — "I'll
-keep photos in Supabase Storage, which is free up to 1 GB" — so they can still
+keep photos in Cloudflare R2, which is free up to 10 GB" — so they can still
 overrule it.
 
 **Keep questions short and simple.** Lead with your recommendation and add an example
@@ -115,11 +115,12 @@ read at a call site skips validation and reintroduces the failure this prevents.
 
 - `NEXT_PUBLIC_*` / `EXPO_PUBLIC_*` are **inlined into shipped bundles**. Anyone with
   the site or the installed app can read them. Only publishable values get the prefix.
-- The Supabase **secret key** (`sb_secret_…`, or the legacy `service_role` key)
-  bypasses row-level security entirely. It must never carry a public prefix, and must
-  never be read from code that can reach a client bundle. The apps ship the
-  publishable key (`sb_publishable_…`); the legacy JWT keys are disabled on the live
-  project and stay that way.
+- A Neon **connection string** (`postgresql://…`) logs in as the database owner and
+  bypasses row-level security entirely. It must never carry a public prefix, and no app
+  reads one: both reach the database only through the Data API, with the pass the
+  sign-in service issues. The apps ship two addresses — the Neon Auth URL and the Data
+  API URL — and neither is a secret. `NEON_AUTH_COOKIE_SECRET` signs the website's
+  session cookies; it is server-only and never gets the prefix.
 - Required values are validated at startup and fail naming the variable. Never write
   `process.env.X!` — the `!` defers a missing variable into an unrelated-looking error
   somewhere downstream.
@@ -242,15 +243,30 @@ placeholders.
   to everyone, no grant and it is closed to everyone. Every read of an ungranted table
   fails with `permission denied for table <name>`, which reads as a broken query, a
   wrong client or an expired session, and is none of those. **Learn the shape of this
-  one**: no migration in this repository granted a table until
-  `20260921120000_data_api_grants.sql`, and nobody met it for eight migrations, because
-  the hosted project was created while Supabase still granted every new table
-  automatically. The repository described a database that could not be read, and the
-  only database that disagreed was a local one nobody starts. Supabase stopped issuing
-  that grant for tables created from 30 October 2026, so a new table now has to say so
-  itself. `pnpm check:tables` fails on a table that is created and never granted, and
+  one**: on Supabase, no migration granted a table for eight migrations, and nobody
+  met it, because the hosted project had been created while Supabase still granted every
+  new table automatically. The repository described a database that could not be read,
+  and the only database that disagreed was a local one nobody starts. Neon grants
+  nothing automatically either, so a new table has to say so itself. `pnpm check:tables` fails on a table that is created and never granted, and
   refuses `grant … on all tables in schema public`, which would satisfy it without
   naming anything and put the permission right back where no file mentions it.
+- **A migration is applied by hand, and the Data API does not see it until told.**
+  There is no migration runner: a numbered file in `database/migrations/` is run in
+  Neon's SQL editor, on `development` first, then on `production`. The Data API keeps a
+  cache of the schema, so a new column, table or function answers as if it did not
+  exist until the cache is refreshed from the console's Data API page. **Learn the
+  shape of this one**: the SQL ran, the editor shows the column, and the app still says
+  the column is unknown — it reads as a typo in the query and is a stale cache.
+- **The website talks to the sign-in service through its own small client, not
+  Neon's Next.js kit.** The kit rewrites the service's refusals into Supabase-style
+  codes and loses the difference on the way — a wrong reset code and an address already
+  in use both arrive as `validation_failed` — and it reads cookies from the original
+  request, so a page drawn right after a form action sees the session from *before* it
+  and then tries to clear cookies while drawing, which Next forbids. The kit is kept
+  for exactly two things, the `/api/auth` route and the proxy; everything else goes
+  through `lib/backend/server.ts`. **Learn the shape of it**: a correct password change
+  followed by a crash in the settings page, and a wrong password shown as "Something
+  went wrong".
 - **Centring the camera on a point is how to hide it, once anything covers the map.**
   A map with a sheet over its lower half is not being looked at whole, so the middle
   of the *view* — which is what `center` means to both renderers — is behind the
@@ -510,8 +526,8 @@ marker type beside the record mapping its icon.
 
 `pnpm check:wording` fails on a name with no sentence and on a sentence nothing resolves.
 What is **not** in there: anything a person typed, the tile attribution, and the text of
-the emails Supabase sends — those live in `supabase/templates/`, in Spanish only, because
-the service keeps one version of each and cannot know the reader's language (#78 is what
+the emails the sign-in service sends — Neon Auth's standard emails, whose wording this
+repository does not control and which cannot know the reader's language (#78 is what
 changes that). Values
 formatted from stored data — a day, a price, a weekday's name, a currency's name — are
 worded in `@pinpoint/core` from one definition **per language**, which takes the language

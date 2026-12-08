@@ -1,0 +1,25 @@
+{
+  "name": "@pinpoint/backend",
+  "version": "0.0.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "comment": "Builds the Data API client and names authentication failures. Depends only on the platform-neutral PostgREST client: where the session lives and how the pass that the Data API needs is obtained are each app's business, and arrive here as a function.",
+  "dependencies": {
+    "@neon/postgrest-js": "0.3.0",
+    "@pinpoint/wording": "workspace:*"
+  },
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@~7.0.2",
+    "typescript": "npm:@typescript/typescript6@~6.0.2",
+    "vitest": "^3.2.4"
+  }
+}

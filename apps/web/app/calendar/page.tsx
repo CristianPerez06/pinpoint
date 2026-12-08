@@ -15,7 +15,7 @@ import { CalendarScreen } from '@/app/_components/calendar-screen'
 import { FailedState } from '@/app/_components/states'
 import { TripCalendar } from '@/app/_components/trip-calendar'
 import { requireUserId } from '@/lib/auth/guards'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/backend/server'
 
 import styles from '../page.module.css'
 
@@ -45,12 +45,12 @@ export default async function CalendarPage({
 }) {
   const userId = await requireUserId()
 
-  const supabase = await createClient()
+  const db = createClient()
   const params = await searchParams
   const requestedTripId = params.trip
   const requestedCityId = typeof params.city === 'string' ? params.city : null
 
-  const trips = await fetchTrips(supabase)
+  const trips = await fetchTrips(db)
 
   if (trips.status === 'failed') {
     return (
@@ -77,11 +77,11 @@ export default async function CalendarPage({
     trips.data.find((each) => each.id === requestedTripId) ?? trips.data[0]!
 
   const [markers, cities, interest, members, dayOrders] = await Promise.all([
-    fetchTripMarkers(supabase, trip.id),
-    fetchTripCities(supabase, trip.id),
-    fetchTripInterest(supabase, trip.id),
-    fetchTripMembers(supabase, trip.id),
-    fetchTripDayOrders(supabase, trip.id),
+    fetchTripMarkers(db, trip.id),
+    fetchTripCities(db, trip.id),
+    fetchTripInterest(db, trip.id),
+    fetchTripMembers(db, trip.id),
+    fetchTripDayOrders(db, trip.id),
   ])
 
   const memberList = members.status === 'ready' ? members.data : []

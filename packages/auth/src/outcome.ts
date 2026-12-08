@@ -1,5 +1,5 @@
 import type { FieldErrors } from '@pinpoint/core'
-import type { AuthFailure } from '@pinpoint/supabase'
+import type { AuthFailure } from '@pinpoint/backend'
 
 /**
  * What an authentication attempt produced.

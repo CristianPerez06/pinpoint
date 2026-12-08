@@ -7,11 +7,9 @@ import {
   signInSchema,
   signUpSchema,
 } from '@pinpoint/core'
-import {
-  authFailureOf,
-  type PinpointClient,
-} from '@pinpoint/supabase'
+import { authFailureOf } from '@pinpoint/backend'
 import { message } from '@pinpoint/wording'
+import type { PinpointClients } from './client'
 import {
   type AuthOutcome,
   invalidInput,
@@ -22,7 +20,7 @@ import {
 /**
  * The authentication operations, shared by web and mobile.
  *
- * Each takes an already-constructed client. That is the whole portability
+ * Each takes already-constructed clients. That is the whole portability
  * trick: the web app passes its cookie-backed server client, the mobile app
  * passes its secure-storage-backed one, and nothing here has to know which is
  * which. Choosing where a session lives stays with the app that has to live
@@ -52,94 +50,91 @@ function validate<T>(
 }
 
 export async function signIn(
-  client: PinpointClient,
+  clients: PinpointClients,
   input: unknown,
 ): Promise<AuthOutcome> {
   const validated = validate(signInSchema, input)
   if (!validated.ok) return validated.outcome
 
-  const { error } = await client.auth.signInWithPassword({
+  const { error } = await clients.auth.signIn.email({
     email: validated.data.email,
     password: validated.data.password,
   })
-
-  if (error) {
-    const failure = authFailureOf(error)
-    return rejected(failure)
-  }
+  if (error) return rejected(authFailureOf(error))
 
   // Claiming lives here rather than in each application, so that every
   // successful authentication claims because no path through authentication
   // skips it — not because two call sites remembered. Two call sites remembering
   // is the arrangement that produced the original defect.
-  await claimTripMemberships(client)
+  await claimTripMemberships(clients)
 
   return succeeded
 }
 
+/**
+ * Create an account, which signs the person in.
+ *
+ * Email verification is off in the service, so the account is usable at once
+ * and the session it starts is the one claiming runs under. If verification is
+ * ever switched on, sign-up stops signing anybody in and claiming falls to the
+ * first sign-in — which is exactly why claiming cannot live only here.
+ *
+ * `name` is required by the service and shown by nothing in the product, so it
+ * is sent empty rather than invented.
+ */
 export async function signUp(
-  client: PinpointClient,
+  clients: PinpointClients,
   input: unknown,
 ): Promise<AuthOutcome> {
   const validated = validate(signUpSchema, input)
   if (!validated.ok) return validated.outcome
 
-  const { data, error } = await client.auth.signUp({
+  const { error } = await clients.auth.signUp.email({
     email: validated.data.email,
     password: validated.data.password,
+    name: '',
   })
+  if (error) return rejected(authFailureOf(error))
 
-  if (error) {
-    const failure = authFailureOf(error)
-    return rejected(failure)
-  }
-
-  // With email confirmation enabled Supabase does not report a duplicate as an
-  // error — that would confirm the address is registered to anyone who asked.
-  // It returns a user with no identities instead. Confirmation is currently off,
-  // so the error path above is the one that fires, but turning it on is a
-  // dashboard toggle and this check is what stops that toggle from silently
-  // turning a duplicate sign-up into an apparent success.
-  if (data.user && data.user.identities?.length === 0) {
-    return rejected('email-taken')
-  }
-
-  // Same reasoning as `signIn`. Email confirmation is off, so sign-up leaves the
-  // person signed in and there is a session to claim under; if it is ever turned
-  // on there will not be, and their first sign-in is what claims instead —
-  // which is exactly why claiming cannot live only here.
-  await claimTripMemberships(client)
+  await claimTripMemberships(clients)
 
   return succeeded
 }
 
-export async function signOut(client: PinpointClient): Promise<AuthOutcome> {
-  const { error } = await client.auth.signOut()
-
-  if (error) {
-    const failure = authFailureOf(error)
-    return rejected(failure)
-  }
-
+export async function signOut(clients: PinpointClients): Promise<AuthOutcome> {
+  const { error } = await clients.auth.signOut()
+  if (error) return rejected(authFailureOf(error))
   return succeeded
 }
+
+/**
+ * What asking the service about this session found.
+ *
+ * - `present`: it still stands.
+ * - `gone`: the service answered, and there is no session — it was ended from
+ *   another device, by a password change or a reset.
+ * - `unknown`: the service could not be asked, or answered with an error. No
+ *   connection is the common case, and it must not sign anybody out.
+ */
+export type SessionState = 'present' | 'gone' | 'unknown'
 
 /**
  * Ask the service whether this session still stands.
  *
  * A stored session says nothing about whether the service still honours it:
  * changing a password ends every other session, and a device only learns that
- * when it next asks. `getUser` asks. When the answer is that the session is
- * gone, the client removes it and emits `SIGNED_OUT`, keyed on the service's
- * error code — so there is nothing here for a caller to read, and whoever needs
- * to act on the session ending listens for that event.
- *
- * Any other failure, no connection above all, leaves the session where it was.
- * That is the client's behaviour too, and `session-ending.test.ts` in
- * `@pinpoint/supabase` fails if it changes.
+ * when it next asks. The service answers a missing session with `null` and no
+ * error, and a failed request with an error — so only the first is `gone`, and
+ * the caller decides what ending the session on this device means.
  */
-export async function confirmSession(client: PinpointClient): Promise<void> {
-  await client.auth.getUser()
+export async function confirmSession(clients: PinpointClients): Promise<SessionState> {
+  try {
+    const { data, error } = await clients.auth.getSession()
+    if (error) return 'unknown'
+    return data?.user ? 'present' : 'gone'
+  } catch {
+    return 'unknown'
+  }
 }
 
 /**
@@ -149,138 +144,109 @@ export async function confirmSession(client: PinpointClient): Promise<void> {
  * the same for both, which is what lets the screens after this read the same for
  * both. An error that does come back — a rate limit, a mail failure — is about
  * the sending, never about the account, so it is surfaced like any other.
- *
- * No `redirectTo`. The email carries a code to type, not a link to open, so
- * there is nowhere to send anyone back to.
  */
 export async function requestPasswordReset(
-  client: PinpointClient,
+  clients: PinpointClients,
   input: unknown,
 ): Promise<AuthOutcome> {
   const validated = validate(resetRequestSchema, input)
   if (!validated.ok) return validated.outcome
 
-  const { error } = await client.auth.resetPasswordForEmail(validated.data.email)
+  const { error } = await clients.auth.emailOtp.sendVerificationOtp({
+    email: validated.data.email,
+    type: 'forget-password',
+  })
   if (error) return rejected(authFailureOf(error))
 
   return succeeded
 }
 
 /**
- * Check a reset code, which signs the person in.
+ * Check a reset code without spending it.
  *
- * A verified code establishes an ordinary session, so this is an authentication
- * like `signIn` and claims like one. Somebody invited while they were locked out
- * would otherwise see an empty trip list until their next password sign-in.
+ * Entering the right code does not sign anybody in: it lets the person choose a
+ * new password, and the same code is checked again, and spent, by
+ * `setNewPassword`. The application holds the address and the code between the
+ * two screens.
  */
 export async function verifyResetCode(
-  client: PinpointClient,
+  clients: PinpointClients,
   input: unknown,
 ): Promise<AuthOutcome> {
   const validated = validate(resetCodeSchema, input)
   if (!validated.ok) return validated.outcome
 
-  const { error } = await client.auth.verifyOtp({
+  const { error } = await clients.auth.emailOtp.checkVerificationOtp({
     email: validated.data.email,
-    token: validated.data.code,
-    type: 'recovery',
+    otp: validated.data.code,
+    type: 'forget-password',
   })
   if (error) return rejected(authFailureOf(error))
-
-  await claimTripMemberships(client)
 
   return succeeded
 }
 
+/** The address and code a reset was verified with, held by the application. */
+export interface VerifiedReset {
+  email: string
+  code: string
+}
+
 /**
- * Save the new password, then end the session.
+ * Save the new password with the code that unlocked the screen.
  *
- * Signing out afterwards is the product's choice, not the service's: the person
- * lands on sign-in and uses the new password once, which is the proof it was
- * saved. `signOut`'s default scope ends every session on the account, so a
- * device still signed in with the old password is signed out too.
+ * The service ends every session of the account when a password is reset, so a
+ * device still signed in with the old password is signed out too; nothing here
+ * has a session to end. A code that has run out in the meantime is
+ * `code-invalid`, which the screen answers by asking to start again.
  */
 export async function setNewPassword(
-  client: PinpointClient,
+  clients: PinpointClients,
+  reset: VerifiedReset,
   input: unknown,
 ): Promise<AuthOutcome> {
   const validated = validate(newPasswordSchema, input)
   if (!validated.ok) return validated.outcome
 
-  const { error } = await client.auth.updateUser({
+  const { error } = await clients.auth.emailOtp.resetPassword({
+    email: reset.email,
+    otp: reset.code,
     password: validated.data.password,
   })
   if (error) return rejected(authFailureOf(error))
-
-  return signOut(client)
-}
-
-/**
- * Change the password of the signed-in account.
- *
- * The service would change it for any session without asking for the old one,
- * so the old one is checked first, by signing in with it: somebody holding an
- * unlocked phone must not be able to lock its owner out. A wrong one is a field
- * error on `currentPassword` rather than a form error, so the form says which of
- * its three fields was the problem.
- *
- * That check replaces this device's session with a fresh one, and the last step
- * ends every session *except* the current one — the old session here included,
- * which is exactly right. A failure of that last step is swallowed: the
- * password has changed by then, and saying it had not would be the bigger lie.
- *
- * Not `updateUser`'s own `current_password`: that only works behind a
- * project-wide setting, and a reset has no current password to give it.
- */
-export async function changePassword(
-  client: PinpointClient,
-  input: unknown,
-): Promise<AuthOutcome> {
-  const validated = validate(changePasswordSchema, input)
-  if (!validated.ok) return validated.outcome
-
-  const { data: current, error: userError } = await client.auth.getUser()
-  const email = current.user?.email
-  if (userError || !email) return rejected(authFailureOf(userError))
-
-  const { error: checkError } = await client.auth.signInWithPassword({
-    email,
-    password: validated.data.currentPassword,
-  })
-  if (checkError) {
-    const failure = authFailureOf(checkError)
-    return failure === 'invalid-credentials'
-      ? invalidInput({ currentPassword: message('password.currentWrong') })
-      : rejected(failure)
-  }
-
-  const { error } = await client.auth.updateUser({ password: validated.data.password })
-  if (error) return rejected(authFailureOf(error))
-
-  await client.auth.signOut({ scope: 'others' })
 
   return succeeded
 }
 
 /**
- * Whether the current session came from entering a reset code.
+ * Change the password of the signed-in account.
  *
- * The new-password screen changes a password without asking for the current
- * one, so a session from an ordinary sign-in must not open it. A verified code
- * records `otp` among the token's authentication methods; a password sign-in
- * records `password`. Nothing else in this product authenticates with `otp`.
+ * The service checks the current password itself and refuses the change when it
+ * is wrong, which is what stops somebody holding an unlocked phone from locking
+ * its owner out. A wrong one is a field error on `currentPassword` rather than a
+ * form error, so the form says which of its three fields was the problem.
  *
- * `getClaims` verifies the token rather than decoding whatever is stored, which
- * matters on the web, where the stored token arrived in a cookie.
+ * Every other session of the account ends in the same request; this one stays.
  */
-export async function isResetSession(client: PinpointClient): Promise<boolean> {
-  const { data, error } = await client.auth.getClaims()
-  if (error || !data) return false
-  // An entry is an object on Supabase's tokens and a bare method name in the
-  // plain JWT form (RFC 8176); the type allows both, so this reads both.
-  return (data.claims.amr ?? []).some(
-    (entry) => (typeof entry === 'string' ? entry : entry.method) === 'otp',
-  )
+export async function changePassword(
+  clients: PinpointClients,
+  input: unknown,
+): Promise<AuthOutcome> {
+  const validated = validate(changePasswordSchema, input)
+  if (!validated.ok) return validated.outcome
+
+  const { error } = await clients.auth.changePassword({
+    currentPassword: validated.data.currentPassword,
+    newPassword: validated.data.password,
+    revokeOtherSessions: true,
+  })
+  if (error) {
+    return error.code === 'INVALID_PASSWORD'
+      ? invalidInput({ currentPassword: message('password.currentWrong') })
+      : rejected(authFailureOf(error))
+  }
+
+  return succeeded
 }
 
 /**
@@ -296,15 +262,14 @@ export async function isResetSession(client: PinpointClient): Promise<boolean> {
  * were members of rendered nothing.
  *
  * Running it on sign-in costs one round trip and is idempotent — the statement
- * only touches rows where `user_id` is null and the address matches the
- * verified one on the token, so a claimed membership is never re-claimed and
- * never stolen.
+ * only touches rows where `user_id` is null and the address matches the one on
+ * the pass, so a claimed membership is never re-claimed and never stolen.
  *
  * The work happens in the database because an unclaimed account is not yet a
  * member of anything, so no membership policy can reach the row it needs. The
  * function is SECURITY DEFINER and matches on `auth.jwt() ->> 'email'` — the
- * address the identity provider verified, never one passed in. That is the whole
- * authorization, and it is why this takes no email argument.
+ * address on the pass the sign-in service issued, never one passed in. That is
+ * the whole authorization, and it is why this takes no email argument.
  *
  * Called by `signIn` and `signUp` above, so no application has to call it to be
  * correct. Still exported, because claiming on demand remains a reasonable thing
@@ -314,10 +279,12 @@ export async function isResetSession(client: PinpointClient): Promise<boolean> {
  * meaning nothing was waiting. A failure is deliberately swallowed rather than
  * surfaced: a claim that could not run must not fail somebody's sign-in.
  */
-export async function claimTripMemberships(
-  client: PinpointClient,
-): Promise<number> {
-  const { data, error } = await client.rpc('claim_trip_memberships')
-  if (error) return 0
-  return typeof data === 'number' ? data : 0
+export async function claimTripMemberships(clients: PinpointClients): Promise<number> {
+  try {
+    const { data, error } = await clients.db.rpc('claim_trip_memberships')
+    if (error) return 0
+    return typeof data === 'number' ? data : 0
+  } catch {
+    return 0
+  }
 }

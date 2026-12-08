@@ -1,36 +1,31 @@
 import { redirect } from 'next/navigation'
 
-import { createClient } from '@/lib/supabase/server'
+import { currentSession } from '@/lib/backend/server'
 
 /**
  * Session checks for server components.
  *
- * Both use `getUser()`, which validates the token against the auth server,
- * rather than `getSession()`, which trusts the cookie. A guard that trusts the
- * cookie is not a guard.
+ * Both ask the sign-in service whether this request's session still stands
+ * (`currentSession` in `lib/backend/server.ts`), so a session ended from another
+ * device is refused on the next page rather than minutes later. A guard that
+ * trusts a cached answer is not much of a guard.
  *
- * The cost is a round-trip per protected render. Verifying the JWT locally
- * against the project's signing key would avoid it, at the price of a revoked
- * session staying valid until its access token expires. Not worth trading
- * correctness for latency at two users; revisit if it ever shows up in a page
- * load.
+ * The cost is a round-trip per protected render. Not worth trading correctness
+ * for latency at two users; revisit if it ever shows up in a page load.
  */
 
 /**
- * The account, as the auth server describes it.
+ * The account, as the sign-in service describes it.
  *
- * `email` is optional on Supabase's own type — an account can exist against a
- * phone number or a provider that returns none — and is kept optional here
- * rather than asserted away. Every account in this product has one today
- * because both sign-up forms ask for one, which is a fact about the forms and
- * not a guarantee the auth server makes.
+ * Every account in this product has an address, because creating one asks for
+ * it; `email` stays nullable here because that is a fact about the forms, not a
+ * guarantee the service makes.
  */
 type Account = { id: string; email: string | null }
 
 async function currentUser(): Promise<Account | null> {
-  const supabase = await createClient()
-  const { data } = await supabase.auth.getUser()
-  return data.user ? { id: data.user.id, email: data.user.email ?? null } : null
+  const user = (await currentSession())?.user
+  return user ? { id: user.id, email: user.email ?? null } : null
 }
 
 /**

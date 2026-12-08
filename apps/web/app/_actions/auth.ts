@@ -9,18 +9,19 @@ import {
   signUp,
   verifyResetCode,
 } from '@pinpoint/auth'
-import { authFailureMessage } from '@pinpoint/supabase'
+import { authFailureMessage } from '@pinpoint/backend'
 import { message, type Message } from '@pinpoint/wording'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
-import { createClient } from '@/lib/supabase/server'
+import { forgetVerifiedReset, holdVerifiedReset, verifiedReset } from '@/lib/auth/reset'
+import { serverClients } from '@/lib/backend/server'
 
 /**
  * Server actions for the auth forms.
  *
  * Each one collects input and hands it to `@pinpoint/auth`. No validation, no
- * error interpretation, and no knowledge of what Supabase returns lives here —
+ * error interpretation, and no knowledge of what the service returns lives here —
  * that is all in the shared package, so mobile gets the same behaviour without
  * any of this being duplicated.
  *
@@ -59,8 +60,8 @@ export async function signInAction(
   _previous: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  const supabase = await createClient()
-  const outcome = await signIn(supabase, {
+  const clients = serverClients()
+  const outcome = await signIn(clients, {
     email: formData.get('email'),
     password: formData.get('password'),
   })
@@ -75,8 +76,8 @@ export async function signUpAction(
   _previous: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  const supabase = await createClient()
-  const outcome = await signUp(supabase, {
+  const clients = serverClients()
+  const outcome = await signUp(clients, {
     email: formData.get('email'),
     password: formData.get('password'),
     confirmPassword: formData.get('confirmPassword'),
@@ -89,8 +90,8 @@ export async function signUpAction(
 }
 
 export async function signOutAction(): Promise<void> {
-  const supabase = await createClient()
-  await signOut(supabase)
+  const clients = serverClients()
+  await signOut(clients)
 
   revalidatePath('/', 'layout')
   redirect('/login')
@@ -99,10 +100,10 @@ export async function signOutAction(): Promise<void> {
 /**
  * Resetting a forgotten password.
  *
- * Three steps, three actions, each ending in a redirect to the next screen. The
- * redirect is what moves the person on, rather than the form reacting to a
- * result: a verified code signs them in, and a screen that noticed a session
- * and sent them into the app would take them away from the one they need.
+ * Three steps, three actions, each ending in a redirect to the next screen.
+ * Entering the right code signs nobody in: it is checked, and then held — with
+ * the address — in a short-lived cookie that only this server can read
+ * (`lib/auth/reset.ts`), until the new password spends it.
  */
 
 export async function requestPasswordResetAction(
@@ -110,8 +111,8 @@ export async function requestPasswordResetAction(
   formData: FormData,
 ): Promise<AuthFormState> {
   const email = formData.get('email')
-  const supabase = await createClient()
-  const outcome = await requestPasswordReset(supabase, { email })
+  const clients = serverClients()
+  const outcome = await requestPasswordReset(clients, { email })
 
   if (!outcome.ok) return stateFrom(outcome)
 
@@ -126,8 +127,8 @@ export async function resendResetCodeAction(
   _previous: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  const supabase = await createClient()
-  const outcome = await requestPasswordReset(supabase, { email: formData.get('email') })
+  const clients = serverClients()
+  const outcome = await requestPasswordReset(clients, { email: formData.get('email') })
 
   if (!outcome.ok) return stateFrom(outcome)
   return { notice: message('reset.sentAgain'), sentAt: Date.now() }
@@ -137,15 +138,18 @@ export async function verifyResetCodeAction(
   _previous: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  const supabase = await createClient()
-  const outcome = await verifyResetCode(supabase, {
+  const clients = serverClients()
+  const outcome = await verifyResetCode(clients, {
     email: formData.get('email'),
     code: formData.get('code'),
   })
 
   if (!outcome.ok) return stateFrom(outcome)
 
-  revalidatePath('/', 'layout')
+  await holdVerifiedReset({
+    email: String(formData.get('email')),
+    code: String(formData.get('code')).trim(),
+  })
   redirect('/forgot-password/new')
 }
 
@@ -153,14 +157,26 @@ export async function setNewPasswordAction(
   _previous: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  const supabase = await createClient()
-  const outcome = await setNewPassword(supabase, {
+  const reset = await verifiedReset()
+  // Gone between the screen drawing and the form being sent: it ran out.
+  if (!reset) redirect('/forgot-password/new')
+
+  const outcome = await setNewPassword(serverClients(), reset, {
     password: formData.get('password'),
     confirmPassword: formData.get('confirmPassword'),
   })
 
-  if (!outcome.ok) return stateFrom(outcome)
+  if (!outcome.ok) {
+    // A code that ran out while the person was choosing is not something the
+    // form can fix: the screen says to start again.
+    if (outcome.kind === 'rejected' && outcome.failure === 'code-invalid') {
+      await forgetVerifiedReset()
+      redirect('/forgot-password/new')
+    }
+    return stateFrom(outcome)
+  }
 
+  await forgetVerifiedReset()
   revalidatePath('/', 'layout')
   redirect('/login?reset=done')
 }
@@ -176,8 +192,8 @@ export async function changePasswordAction(
   _previous: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
-  const supabase = await createClient()
-  const outcome = await changePassword(supabase, {
+  const clients = serverClients()
+  const outcome = await changePassword(clients, {
     currentPassword: formData.get('currentPassword'),
     password: formData.get('password'),
     confirmPassword: formData.get('confirmPassword'),

@@ -83,10 +83,9 @@ export const changePasswordSchema = z
 /**
  * How many digits the emailed reset code has.
  *
- * Has to equal the auth service's email OTP length: `otp_length` in
- * `supabase/config.toml` locally, and "Email OTP Length" in the hosted project's
- * dashboard, which does not read that file. A mismatch is a code the form refuses
- * as malformed. `code.invalidFormat` writes the number in, and `auth.test.ts`
+ * Has to equal the sign-in service's email code length: Better Auth's default
+ * of six on Neon, which the console offers no setting for. A mismatch is a code
+ * the form refuses as malformed. `code.invalidFormat` writes the number in, and `auth.test.ts`
  * holds the two together.
  */
 export const RESET_CODE_LENGTH = 6

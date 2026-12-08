@@ -6,7 +6,7 @@ import { FailedState } from '@/components/states'
 import { TripCalendar } from '@/components/trip-calendar'
 import { useSay } from '@/lib/language'
 import { useSession } from '@/lib/session'
-import { supabase } from '@/lib/supabase'
+import { db } from '@/lib/backend'
 import { useTripChoice } from '@/lib/trip-choice'
 import { useQuery } from '@/lib/use-query'
 
@@ -32,7 +32,7 @@ export default function CalendarRoute() {
   const say = useSay()
   const { chosenTripId, chooseTrip } = useTripChoice()
 
-  const trips = useQuery(() => fetchTrips(supabase), [session], {
+  const trips = useQuery(() => fetchTrips(db), [session], {
     keep: session ? 'trips' : null,
   })
 

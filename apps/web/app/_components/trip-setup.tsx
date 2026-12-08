@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react'
 
 import { useSay } from '@/app/_components/language'
 import { Button, DayField, FormError, TextField } from '@/app/_components/ui'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/backend/client'
 
 import styles from './trip-setup.module.css'
 
@@ -70,7 +70,7 @@ export function CreateTripForm({
 }: {
   onCreated: (tripId: string) => void
 }) {
-  const supabase = useMemo(() => createClient(), [])
+  const db = useMemo(() => createClient(), [])
   const say = useSay()
 
   const [name, setName] = useState('')
@@ -86,7 +86,7 @@ export function CreateTripForm({
     setFieldErrors({})
     setNote(null)
 
-    const outcome = await createTrip(supabase, {
+    const outcome = await createTrip(db, {
       name: name.trim(),
       displayName: displayName.trim(),
       // Blank is no date, not an empty one. Both are skippable and most trips

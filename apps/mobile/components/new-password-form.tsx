@@ -1,6 +1,6 @@
 import type { AuthOutcome } from '@pinpoint/auth'
 import type { FieldErrors } from '@pinpoint/core'
-import { authFailureMessage } from '@pinpoint/supabase'
+import { authFailureMessage } from '@pinpoint/backend'
 import { message, type Message } from '@pinpoint/wording'
 import { useState } from 'react'
 

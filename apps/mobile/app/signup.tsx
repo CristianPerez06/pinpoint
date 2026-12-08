@@ -1,6 +1,6 @@
 import { signUp } from '@pinpoint/auth'
 import type { FieldErrors } from '@pinpoint/core'
-import { authFailureMessage } from '@pinpoint/supabase'
+import { authFailureMessage } from '@pinpoint/backend'
 import { RADIUS, SPACE, TYPE } from '@pinpoint/tokens'
 import { message, type Message } from '@pinpoint/wording'
 import { Link, Redirect } from 'expo-router'
@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PasswordField } from '@/components/auth-screen'
 import { useSay } from '@/lib/language'
 import { useSession } from '@/lib/session'
-import { supabase } from '@/lib/supabase'
+import { clients } from '@/lib/backend'
 import { useTheme } from '@/lib/theme'
 import { fieldRole, role } from '@/lib/type'
 
@@ -71,7 +71,7 @@ export default function SignupScreen() {
     setFieldErrors({})
     setFormError(null)
 
-    const outcome = await signUp(supabase, { email, password, confirmPassword })
+    const outcome = await signUp(clients, { email, password, confirmPassword })
 
     if (!outcome.ok) {
       if (outcome.kind === 'invalid-input') {

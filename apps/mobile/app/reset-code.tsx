@@ -1,22 +1,21 @@
 import { requestPasswordReset, verifyResetCode } from '@pinpoint/auth'
 import { RESEND_CODE_AFTER_SECONDS, RESET_CODE_LENGTH, type FieldErrors } from '@pinpoint/core'
-import { authFailureMessage } from '@pinpoint/supabase'
+import { authFailureMessage } from '@pinpoint/backend'
 import { message, type Message } from '@pinpoint/wording'
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 
 import { AuthButton, AuthField, AuthLink, AuthScreen } from '@/components/auth-screen'
+import { holdVerifiedReset } from '@/lib/reset-hold'
 import { useSession } from '@/lib/session'
-import { supabase } from '@/lib/supabase'
+import { clients } from '@/lib/backend'
 
 /**
  * Enter the emailed code, or have another sent.
  *
- * A right code signs the person in, which is the one thing every other screen
- * here reacts to by leaving for the app. `verifying` is what holds this one:
- * it goes on at the press and stays on through success, so the session arriving
- * mid-check never redirects, and the only way out is the replace to the
- * new-password screen. The same hold sign-in uses, for a different reason.
+ * A right code signs nobody in: it is held, with the address, for the
+ * new-password screen (`lib/reset-hold.ts`), and the only way on is the replace
+ * to that screen.
  */
 export default function ResetCodeScreen() {
   const { session, loading } = useSession()
@@ -42,7 +41,7 @@ export default function ResetCodeScreen() {
     setFormError(null)
     setNotice(null)
 
-    const outcome = await verifyResetCode(supabase, { email, code })
+    const outcome = await verifyResetCode(clients, { email, code })
 
     if (!outcome.ok) {
       if (outcome.kind === 'invalid-input') setFieldErrors(outcome.fieldErrors)
@@ -51,6 +50,7 @@ export default function ResetCodeScreen() {
       return
     }
 
+    holdVerifiedReset({ email, code: code.trim() })
     router.replace('/new-password')
   }
 
@@ -59,7 +59,7 @@ export default function ResetCodeScreen() {
     setFormError(null)
     setNotice(null)
 
-    const outcome = await requestPasswordReset(supabase, { email })
+    const outcome = await requestPasswordReset(clients, { email })
 
     if (outcome.ok) {
       setNotice(message('reset.sentAgain'))

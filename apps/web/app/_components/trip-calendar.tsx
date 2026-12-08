@@ -49,7 +49,7 @@ import { MarkerForm } from '@/app/_components/marker-form'
 import { TripBar } from '@/app/_components/trip-bar'
 import { Presence } from '@/app/_components/ui'
 import { useTripActions } from '@/app/_components/use-trip-actions'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/backend/client'
 import { useDayOrdering } from '@/lib/use-day-ordering'
 import { useDayOrders } from '@/lib/use-day-orders'
 import { useRows } from '@/lib/use-rows'
@@ -163,7 +163,7 @@ export function TripCalendar({
    */
   workspaceHref: string
 }) {
-  const supabase = useMemo(() => createClient(), [])
+  const db = useMemo(() => createClient(), [])
   const say = useSay()
   const searchParams = useSearchParams()
 
@@ -185,7 +185,7 @@ export function TripCalendar({
   const [markers, setMarkers, refreshMarkers] = useRows<Marker>(initialMarkers)
   const [dayOrders, setDayOrders, refreshDayOrders] = useDayOrders(
     initialDayOrders,
-    supabase,
+    db,
     initialTrip.id,
     markers,
   )
@@ -259,7 +259,7 @@ export function TripCalendar({
    * can only say there is no trip here to show a calendar for.
    */
   const tripActions = useTripActions({
-    supabase,
+    db,
     trip,
     trips,
     setTrips,
@@ -412,12 +412,12 @@ export function TripCalendar({
    */
   function rereadEverything(options?: { force?: boolean }) {
     return Promise.all([
-      refreshTrips(() => fetchTrips(supabase), options),
-      refreshMarkers(() => fetchTripMarkers(supabase, trip.id), options),
-      refreshDayOrders(() => fetchTripDayOrders(supabase, trip.id), options),
-      refreshCities(() => fetchTripCities(supabase, trip.id), options),
-      refreshInterest(() => fetchTripInterest(supabase, trip.id), options),
-      refreshMembers(() => fetchTripMembers(supabase, trip.id), options),
+      refreshTrips(() => fetchTrips(db), options),
+      refreshMarkers(() => fetchTripMarkers(db, trip.id), options),
+      refreshDayOrders(() => fetchTripDayOrders(db, trip.id), options),
+      refreshCities(() => fetchTripCities(db, trip.id), options),
+      refreshInterest(() => fetchTripInterest(db, trip.id), options),
+      refreshMembers(() => fetchTripMembers(db, trip.id), options),
     ])
   }
 
@@ -453,7 +453,7 @@ export function TripCalendar({
   const ordering = useDayOrdering({
     dayOrders,
     setDayOrders,
-    save: (each, markerIds) => saveDayOrder(supabase, trip.id, each, markerIds),
+    save: (each, markerIds) => saveDayOrder(db, trip.id, each, markerIds),
     onFailed: () => setNotice(message('calendar.orderNotSaved')),
     day,
   })
@@ -499,7 +499,7 @@ export function TripCalendar({
     setConflict(null)
 
     const outcome = await updateMarker(
-      supabase,
+      db,
       editing.id,
       values,
       // The version this edit was based on, captured when the form opened.
@@ -536,7 +536,7 @@ export function TripCalendar({
   }
 
   async function remove(marker: Marker) {
-    const outcome = await deleteMarker(supabase, marker.id)
+    const outcome = await deleteMarker(db, marker.id)
     if (!outcome.ok) {
       setNotice(refusalMessage(outcome, message('calendar.removeFailed')))
       return
@@ -551,7 +551,7 @@ export function TripCalendar({
       rows.map((each) => (each.id === marker.id ? { ...each, visited } : each)),
     )
 
-    const outcome = await setMarkerVisited(supabase, marker.id, visited)
+    const outcome = await setMarkerVisited(db, marker.id, visited)
     if (!outcome.ok) {
       setMarkers(previous)
       setNotice(refusalMessage(outcome, message('interest.saveFailed')))
@@ -576,7 +576,7 @@ export function TripCalendar({
       optimistic,
     ])
 
-    const outcome = await recordInterest(supabase, {
+    const outcome = await recordInterest(db, {
       markerId: marker.id,
       memberId: ownMemberId,
       interested,
@@ -597,7 +597,7 @@ export function TripCalendar({
       ),
     )
 
-    const outcome = await withdrawInterest(supabase, marker.id, ownMemberId)
+    const outcome = await withdrawInterest(db, marker.id, ownMemberId)
     if (!outcome.ok) {
       setInterest(previous)
       setNotice(refusalMessage(outcome, message('interest.saveFailed')))
@@ -641,7 +641,7 @@ export function TripCalendar({
             onInvite={tripActions.onInvite}
             onRemove={tripActions.onRemove}
             onShowPeople={() =>
-              void refreshMembers(() => fetchTripMembers(supabase, trip.id))
+              void refreshMembers(() => fetchTripMembers(db, trip.id))
             }
             onCreated={tripActions.onSelect}
             open={detour === 'trip'}

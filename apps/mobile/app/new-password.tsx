@@ -1,54 +1,33 @@
-import { isResetSession, setNewPassword } from '@pinpoint/auth'
+import { setNewPassword } from '@pinpoint/auth'
 import { message, type Message } from '@pinpoint/wording'
-import { useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { Redirect, useRouter } from 'expo-router'
+import { useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 
 import { AuthButton, AuthScreen } from '@/components/auth-screen'
 import { NewPasswordForm } from '@/components/new-password-form'
+import { clients } from '@/lib/backend'
+import { forgetVerifiedReset, verifiedReset } from '@/lib/reset-hold'
 import { useSession } from '@/lib/session'
-import { supabase } from '@/lib/supabase'
 import { useTheme } from '@/lib/theme'
 
 /**
- * Choose the new password — only straight after entering a code.
+ * Choose the new password — only straight after entering the right code.
  *
- * This screen changes a password without asking for the current one, so a
- * session from an ordinary sign-in must not open it, and neither may no session
- * at all. Both are told the reset has to start again.
- *
- * Deliberately no redirect on the session, either way: the session is what the
- * code produced, and saving ends it.
+ * This screen changes a password without asking for the current one, so it
+ * opens only with a code verified moments ago on this phone
+ * (`lib/reset-hold.ts`), and never for somebody signed in — that is what
+ * changing the password in settings is for. Everyone else is told the reset has
+ * to start again, and so is a person whose code ran out while they chose.
  */
 export default function NewPasswordScreen() {
   const { session, loading } = useSession()
   const router = useRouter()
   const theme = useTheme()
-  const [allowed, setAllowed] = useState<boolean | null>(null)
+  const [reset, setReset] = useState(verifiedReset)
   const [formError, setFormError] = useState<Message | null>(null)
-  const [saved, setSaved] = useState(false)
 
-  useEffect(() => {
-    if (loading || saved) return
-    let live = true
-    isResetSession(supabase).then((answer) => {
-      if (live) setAllowed(answer)
-    })
-    return () => {
-      live = false
-    }
-  }, [loading, session, saved])
-
-  // Leave for sign-in only once the session is gone. Sign-in sends anybody with
-  // a session into the app, and arriving while the provider still held the old
-  // one would do exactly that.
-  useEffect(() => {
-    if (saved && !session) {
-      router.replace({ pathname: '/login', params: { reset: 'done' } })
-    }
-  }, [saved, session, router])
-
-  if (allowed === null) {
+  if (loading) {
     return (
       <View
         style={{
@@ -63,7 +42,9 @@ export default function NewPasswordScreen() {
     )
   }
 
-  if (!allowed) {
+  if (session) return <Redirect href="/" />
+
+  if (!reset) {
     return (
       <AuthScreen
         title={message('reset.startAgainTitle')}
@@ -82,8 +63,16 @@ export default function NewPasswordScreen() {
       <NewPasswordForm
         onRefused={setFormError}
         onSubmit={async ({ password, confirmPassword }) => {
-          const outcome = await setNewPassword(supabase, { password, confirmPassword })
-          if (outcome.ok) setSaved(true)
+          const outcome = await setNewPassword(clients, reset, { password, confirmPassword })
+          if (outcome.ok) {
+            forgetVerifiedReset()
+            router.replace({ pathname: '/login', params: { reset: 'done' } })
+          } else if (outcome.kind === 'rejected' && outcome.failure === 'code-invalid') {
+            // The code ran out while the person was choosing: nothing on this
+            // form can fix that, so the screen says to start again.
+            forgetVerifiedReset()
+            setReset(null)
+          }
           return outcome
         }}
       />

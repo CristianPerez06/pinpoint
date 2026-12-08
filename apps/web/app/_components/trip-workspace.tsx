@@ -71,7 +71,7 @@ import { type DraftPosition, TripMap } from '@/app/_components/trip-map'
 import { overlayPanelClass, Presence } from '@/app/_components/ui'
 import { useOnline } from '@/lib/connectivity'
 import { rememberedTravelMode, rememberTravelMode, useStreetRoute } from '@/lib/street-route'
-import { createClient } from '@/lib/supabase/client'
+import { createClient } from '@/lib/backend/client'
 import { useDayOrders } from '@/lib/use-day-orders'
 import { useRows } from '@/lib/use-rows'
 import { useShownAgain } from '@/lib/use-shown-again'
@@ -280,7 +280,7 @@ export function TripWorkspace({
    */
   notice: { tone: 'muted' | 'danger'; text: Message } | null
 }) {
-  const supabase = useMemo(() => createClient(), [])
+  const db = useMemo(() => createClient(), [])
   const router = useRouter()
   const say = useSay()
   const language = useLanguage()
@@ -300,7 +300,7 @@ export function TripWorkspace({
   const [markers, setMarkers, refreshMarkers] = useRows<Marker>(initialMarkers)
   const [dayOrders, , refreshDayOrders] = useDayOrders(
     initialDayOrders,
-    supabase,
+    db,
     initialTrip.id,
     markers,
   )
@@ -484,7 +484,7 @@ export function TripWorkspace({
    * goes for the same reason and is handled by the page remounting this.
    */
   const tripActions = useTripActions({
-    supabase,
+    db,
     trip,
     trips,
     setTrips,
@@ -662,12 +662,12 @@ export function TripWorkspace({
    */
   async function rereadEverything(options?: { force?: boolean }) {
     const outcomes = await Promise.all([
-      refreshTrips(() => fetchTrips(supabase), options),
-      refreshMarkers(() => fetchTripMarkers(supabase, trip.id), options),
-      refreshDayOrders(() => fetchTripDayOrders(supabase, trip.id), options),
-      refreshCities(() => fetchTripCities(supabase, trip.id), options),
-      refreshInterest(() => fetchTripInterest(supabase, trip.id), options),
-      refreshMembers(() => fetchTripMembers(supabase, trip.id), options),
+      refreshTrips(() => fetchTrips(db), options),
+      refreshMarkers(() => fetchTripMarkers(db, trip.id), options),
+      refreshDayOrders(() => fetchTripDayOrders(db, trip.id), options),
+      refreshCities(() => fetchTripCities(db, trip.id), options),
+      refreshInterest(() => fetchTripInterest(db, trip.id), options),
+      refreshMembers(() => fetchTripMembers(db, trip.id), options),
     ])
 
     return outcomes.every((outcome) => outcome !== 'failed')
@@ -1075,7 +1075,7 @@ export function TripWorkspace({
       optimistic,
     ])
 
-    const outcome = await recordInterest(supabase, {
+    const outcome = await recordInterest(db, {
       markerId: marker.id,
       memberId: ownMemberId,
       interested,
@@ -1104,7 +1104,7 @@ export function TripWorkspace({
       ),
     )
 
-    const outcome = await withdrawInterest(supabase, marker.id, ownMemberId)
+    const outcome = await withdrawInterest(db, marker.id, ownMemberId)
     if (!outcome.ok) {
       setInterest(previous)
       setProblem(
@@ -1123,7 +1123,7 @@ export function TripWorkspace({
       current.map((each) => (each.id === marker.id ? { ...each, visited } : each)),
     )
 
-    const outcome = await setMarkerVisited(supabase, marker.id, visited)
+    const outcome = await setMarkerVisited(db, marker.id, visited)
     if (!outcome.ok) {
       setMarkers(previous)
       setProblem(
@@ -1320,7 +1320,7 @@ export function TripWorkspace({
 
     if (panel.kind === 'edit') {
       outcome = await updateMarker(
-        supabase,
+        db,
         panel.marker.id,
         {
           ...values,
@@ -1335,7 +1335,7 @@ export function TripWorkspace({
       // Nothing to save a place at. Nothing is written and the form keeps what
       // was typed, which is what every other refusal here does too.
       if (!draft) return
-      outcome = await createMarker(supabase, {
+      outcome = await createMarker(db, {
         ...values,
         tripId: trip.id,
         lng: draft.lng,
@@ -1366,7 +1366,7 @@ export function TripWorkspace({
   async function remove(marker: Marker) {
     setProblem(null)
 
-    const outcome = await deleteMarker(supabase, marker.id)
+    const outcome = await deleteMarker(db, marker.id)
     if (!outcome.ok) {
       setProblem(
         outcome.kind === 'rejected'
@@ -1393,7 +1393,7 @@ export function TripWorkspace({
   async function addCity(name: string, currency: string | null) {
     setProblem(null)
 
-    const outcome = await createCity(supabase, { tripId: trip.id, name, currency })
+    const outcome = await createCity(db, { tripId: trip.id, name, currency })
     if (!outcome.ok) {
       setProblem(
         outcome.kind === 'rejected'
@@ -1432,7 +1432,7 @@ export function TripWorkspace({
       current.map((city) => (city.id === cityId ? { ...city, ...patch } : city)),
     )
 
-    const outcome = await updateCity(supabase, cityId, patch)
+    const outcome = await updateCity(db, cityId, patch)
     if (!outcome.ok) {
       setCities(previous)
       setProblem(
@@ -1446,7 +1446,7 @@ export function TripWorkspace({
       current.map((city) => (city.id === cityId ? outcome.data : city)),
     )
     if (clearsLocalPrices) {
-      await refreshMarkers(() => fetchTripMarkers(supabase, trip.id), { force: true })
+      await refreshMarkers(() => fetchTripMarkers(db, trip.id), { force: true })
     }
   }
 
@@ -1473,7 +1473,7 @@ export function TripWorkspace({
     */
     const unassignsMarkers = markers.some((marker) => marker.cityId === cityId)
 
-    const outcome = await deleteCity(supabase, cityId)
+    const outcome = await deleteCity(db, cityId)
     if (!outcome.ok) {
       setProblem(
         outcome.kind === 'rejected'
@@ -1493,7 +1493,7 @@ export function TripWorkspace({
     )
     if (selectedCityId === cityId) selectCity(null)
     if (unassignsMarkers) {
-      await refreshMarkers(() => fetchTripMarkers(supabase, trip.id), { force: true })
+      await refreshMarkers(() => fetchTripMarkers(db, trip.id), { force: true })
     }
   }
 
@@ -1516,7 +1516,7 @@ export function TripWorkspace({
         onInvite: tripActions.onInvite,
         onRemove: tripActions.onRemove,
         onShowPeople: () =>
-          void refreshMembers(() => fetchTripMembers(supabase, trip.id)),
+          void refreshMembers(() => fetchTripMembers(db, trip.id)),
 
         cities,
         markers,
@@ -1528,7 +1528,7 @@ export function TripWorkspace({
         // city cannot drift apart.
         onCreateCity: addCity,
         onShowCities: () =>
-          void refreshCities(() => fetchTripCities(supabase, trip.id)),
+          void refreshCities(() => fetchTripCities(db, trip.id)),
 
         filter,
         onFilter: setFilter,
