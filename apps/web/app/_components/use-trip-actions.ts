@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { type Dispatch, type SetStateAction, useState } from 'react'
 
 import type { TripBarLiveProps } from '@/app/_components/trip-bar'
-import type { createClient } from '@/lib/supabase/client'
+import type { createClient } from '@/lib/backend/client'
 
 /**
  * Everything the trip's own menu does, for whichever screen is wearing the bar.
@@ -29,7 +29,7 @@ import type { createClient } from '@/lib/supabase/client'
  * archiving the open one leaves to.
  */
 export type TripActionsInput = {
-  supabase: ReturnType<typeof createClient>
+  db: ReturnType<typeof createClient>
   /** The trip being looked at. Only this one can be renamed or archived. */
   trip: Trip
   trips: readonly Trip[]
@@ -69,7 +69,7 @@ export type TripActions = Pick<
 >
 
 export function useTripActions({
-  supabase,
+  db,
   trip,
   trips,
   setTrips,
@@ -127,7 +127,7 @@ export function useTripActions({
       rows.map((each) => (each.id === trip.id ? { ...each, name } : each)),
     )
 
-    const outcome = await updateTrip(supabase, trip.id, { name })
+    const outcome = await updateTrip(db, trip.id, { name })
     if (!outcome.ok) {
       setTrips(previous)
       report(
@@ -164,7 +164,7 @@ export function useTripActions({
       rows.map((each) => (each.id === trip.id ? { ...each, ...dates } : each)),
     )
 
-    const outcome = await updateTrip(supabase, trip.id, dates)
+    const outcome = await updateTrip(db, trip.id, dates)
     if (!outcome.ok) {
       setTrips(previous)
       if (outcome.kind === 'invalid-input') return outcome.fieldErrors
@@ -196,7 +196,7 @@ export function useTripActions({
   async function revealArchived() {
     report(null)
 
-    const state = await fetchTrips(supabase, { includeArchived: true })
+    const state = await fetchTrips(db, { includeArchived: true })
     if (state.status === 'failed') {
       report(state.reason)
       return false
@@ -233,7 +233,7 @@ export function useTripActions({
     const previous = trips
     setTrips((rows) => rows.filter((each) => each.id !== trip.id))
 
-    const outcome = await updateTrip(supabase, trip.id, { archived: true })
+    const outcome = await updateTrip(db, trip.id, { archived: true })
     if (!outcome.ok) {
       setTrips(previous)
       report(
@@ -325,7 +325,7 @@ export function useTripActions({
     const previousTrips = trips
     setTrips((rows) => inTripOrder([...rows, { ...restoring, archived: false }]))
 
-    const outcome = await updateTrip(supabase, tripId, { archived: false })
+    const outcome = await updateTrip(db, tripId, { archived: false })
     if (!outcome.ok) {
       setTrips(previousTrips)
       report(
@@ -350,7 +350,7 @@ export function useTripActions({
    * name: the form puts it on a field, and a field draws its own words.
    */
   async function invite(displayName: string, email: string) {
-    const outcome = await inviteMember(supabase, {
+    const outcome = await inviteMember(db, {
       tripId: trip.id,
       displayName,
       email,
@@ -384,7 +384,7 @@ export function useTripActions({
    * from the list first would hide somebody who is genuinely on the trip.
    */
   async function removeInvitation(member: TripMember) {
-    const outcome = await removeMember(supabase, member.id)
+    const outcome = await removeMember(db, member.id)
     if (!outcome.ok) return outcome.kind === 'invalid-input'
       ? message('member.removeFailed')
       : outcome.reason

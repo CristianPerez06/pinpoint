@@ -75,7 +75,7 @@ export interface SearchBias {
  * typing. A caller is expected to ignore an aborted result entirely.
  *
  * This mirrors the shape of `@pinpoint/data`'s query states without importing
- * them — that package depends on Supabase, and this one must not.
+ * them — that package depends on the Data API client, and this one must not.
  */
 export type SearchResult =
   | { status: 'ready'; candidates: readonly PlaceCandidate[] }

@@ -2,7 +2,7 @@ import type { DayOrder, Marker } from '@pinpoint/core'
 import { fetchTripDayOrders } from '@pinpoint/data'
 import { useEffect, useRef } from 'react'
 
-import { supabase } from '@/lib/supabase'
+import { db } from '@/lib/backend'
 import { useQuery } from '@/lib/use-query'
 
 /**
@@ -23,7 +23,7 @@ import { useQuery } from '@/lib/use-query'
  * the place's row is replaced, so the change seen here is already stored.
  */
 export function useDayOrders(tripId: string, markers: readonly Marker[]) {
-  const query = useQuery<DayOrder>(() => fetchTripDayOrders(supabase, tripId), [tripId], {
+  const query = useQuery<DayOrder>(() => fetchTripDayOrders(db, tripId), [tripId], {
     keep: `day-orders-${tripId}`,
   })
   const { refetch, set } = query

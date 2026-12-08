@@ -306,7 +306,7 @@ reset.sendingCode
 reset.codeTitle
   Check your email
 reset.codeSent
-  If {email} has an account, a 6-digit code was sent to it. It expires in an hour.
+  If {email} has an account, a 6-digit code was sent to it. It expires in 5 minutes.
 reset.code
   Code
 reset.checkCode
@@ -1513,7 +1513,7 @@ reset.sendingCode
 reset.codeTitle
   Revisar el email
 reset.codeSent
-  Si {email} tiene una cuenta, se le envió un código de 6 dígitos. Vence en una hora.
+  Si {email} tiene una cuenta, se le envió un código de 6 dígitos. Vence en 5 minutos.
 reset.code
   Código
 reset.checkCode

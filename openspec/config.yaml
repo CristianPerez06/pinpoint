@@ -18,8 +18,8 @@ context: |
 
   Stack: pnpm workspaces. apps/web (Next.js 16, maplibre-gl) and apps/mobile (Expo
   57 development build, @maplibre/maplibre-react-native) over shared packages in
-  packages/. OpenFreeMap for tiles, Supabase free tier for Postgres and auth,
-  Photon for place search.
+  packages/. OpenFreeMap for tiles, Neon free plan for Postgres (read and
+  written through its Data API) and sign-in (Neon Auth), Photon for place search.
 
   @pinpoint/map has no renderer dependency, because web and mobile draw the map
   with different libraries. Map behaviour lives there as data and pure functions,

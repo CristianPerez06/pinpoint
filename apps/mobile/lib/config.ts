@@ -9,12 +9,11 @@
  *   secret       Never prefixed, never read here. A native app has no server
  *                side, so a secret has nowhere safe to live in this app at all.
  *
- * Every variable below is publishable. The Supabase publishable key is meant
- * to ship in clients and is constrained by row-level security; the secret key
- * (sb_secret_…, or the legacy service_role key) bypasses it entirely and MUST
- * NOT be given an EXPO_PUBLIC_ prefix. The Stadia Maps key is publishable because its free
- * plan stops at its allowance rather than billing: a key taken out of the app
- * can spend that month's routes and nothing else.
+ * Every variable below is publishable. The sign-in and Data API addresses carry
+ * no credential: an account is needed for anything past them, and row-level
+ * security decides what it may read. The Stadia Maps key is publishable because
+ * its free plan stops at its allowance rather than billing: a key taken out of
+ * the app can spend that month's routes and nothing else.
  */
 
 function required(name: string, value: string | undefined): string {
@@ -40,15 +39,21 @@ function switchedOn(value: string | undefined): boolean {
 // Literal property access, not process.env[name]: Expo only inlines
 // EXPO_PUBLIC_* references it can see statically.
 export const config = {
-  supabase: {
-    url: required(
-      'EXPO_PUBLIC_SUPABASE_URL',
-      process.env.EXPO_PUBLIC_SUPABASE_URL,
+  neon: {
+    /** The branch's sign-in address, ending in `/auth`. */
+    authUrl: required('EXPO_PUBLIC_NEON_AUTH_URL', process.env.EXPO_PUBLIC_NEON_AUTH_URL),
+    /** The branch's Data API address, ending in `/rest/v1`. */
+    dataApiUrl: required(
+      'EXPO_PUBLIC_NEON_DATA_API_URL',
+      process.env.EXPO_PUBLIC_NEON_DATA_API_URL,
     ),
-    publishableKey: required(
-      'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
-      process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-    ),
+    /**
+     * The address the phone tells the sign-in service it speaks for. The
+     * service answers only addresses it trusts, and an app has none of its own,
+     * so it names the website's, which every branch trusts. Not configurable:
+     * it is a fact about the product, not about a deployment.
+     */
+    origin: 'https://pinpoint-maps.vercel.app',
   },
   /**
    * Stadia Maps, the first service asked for a street route (`place-route`).
@@ -64,11 +69,10 @@ export const config = {
    * Whether a password can be changed: "Forgot password?" on sign-in, and
    * "Change password" in settings. One switch for both, on purpose.
    *
-   * Off on the live project until a real email service is connected: a new
-   * free project cannot put the code in Supabase's built-in email, so a reset
-   * started there could never finish. The change goes with it because changing
-   * a password where a forgotten one cannot be reset is a way to lock oneself
-   * out for good. On locally, where `supabase/templates/` is used.
+   * Off wherever the sign-in service cannot deliver a code to any address,
+   * because a reset started there could never finish. The change goes with it
+   * because changing a password where a forgotten one cannot be reset is a way
+   * to lock oneself out for good.
    */
   passwordChanges: switchedOn(process.env.EXPO_PUBLIC_PASSWORD_CHANGES),
 } as const

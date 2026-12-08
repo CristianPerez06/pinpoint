@@ -298,7 +298,7 @@ export const ENGLISH = {
   'reset.sendingCode': 'Sending code…',
   'reset.codeTitle': 'Check your email',
   'reset.codeSent': (v: { email: string }) =>
-    `If ${v.email} has an account, a 6-digit code was sent to it. It expires in an hour.`,
+    `If ${v.email} has an account, a 6-digit code was sent to it. It expires in 5 minutes.`,
   'reset.code': 'Code',
   'reset.checkCode': 'Continue',
   'reset.checkingCode': 'Checking code…',

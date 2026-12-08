@@ -5,7 +5,7 @@
  * `authenticated`. They are a pair, and they fail in opposite directions.
  *
  * Forgetting row-level security is the silent one. Postgres tables are readable
- * by default, and Supabase hands every signed-in browser a key that speaks
+ * by default, and the Data API hands every signed-in browser a pass that speaks
  * directly to the database — so a migration that creates a table and forgets
  * `enable row level security` ships a table any account can read and write in
  * full. Nothing catches it: the application still works, the tests still pass,
@@ -44,7 +44,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const MIGRATIONS = join(ROOT, 'supabase', 'migrations')
+const MIGRATIONS = join(ROOT, 'database', 'migrations')
 
 /**
  * Comments are stripped first so that a `create table` inside one does not
@@ -56,7 +56,7 @@ function withoutComments(sql) {
 }
 
 /**
- * `public` only. The `auth` and `storage` schemas belong to Supabase.
+ * `public` only. The `neon_auth` schema belongs to the sign-in service.
  *
  * One alternation rather than five separate scans, so that the statements come
  * back in the order they are written. That matters for exactly one shape: a
@@ -96,7 +96,7 @@ const GRANTED_TABLE = /public\.("?)(\w+)\1/gi
 
 const files = readdirSync(MIGRATIONS)
   .filter((name) => name.endsWith('.sql'))
-  // Supabase names migrations with a sortable timestamp prefix, so this is the
+  // Migrations are named with a sortable timestamp prefix, so this is the
   // order they are applied in — which matters, because a table can be created
   // in one migration and secured in a later one.
   .sort()
@@ -203,8 +203,7 @@ for (const [table, file] of [...created].sort()) {
         `level security decides which rows an account may see; it does not let the ` +
         `account address the table at all. Until something grants it, every read and ` +
         `write of this table fails with "permission denied for table ${table}" — in the ` +
-        `hosted database as well as locally, because Supabase no longer issues these ` +
-        `grants automatically for tables created from 30 October 2026. Add "grant <the ` +
+        `hosted database, because nothing grants a new table automatically. Add "grant <the ` +
         `operations this table has policies for> on public.${table} to authenticated;" ` +
         `beside those policies.`,
     )

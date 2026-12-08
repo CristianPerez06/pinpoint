@@ -2,7 +2,7 @@ import { signOut } from '@pinpoint/auth'
 import { useCallback } from 'react'
 
 import { forgetKept } from '@/lib/kept'
-import { supabase } from '@/lib/supabase'
+import { clients, endSessionHere } from '@/lib/backend'
 import { useTripChoice } from '@/lib/trip-choice'
 
 /**
@@ -18,13 +18,11 @@ import { useTripChoice } from '@/lib/trip-choice'
  * open on the trip the last one had chosen.
  *
  * Runs whenever the session ends, not only from the button: `SessionWatch` in
- * `lib/session-watch.tsx` calls it on every `SIGNED_OUT`. That event means the
- * service said the session is over — ended from another device, or a refresh it
- * refused — and never that the phone had no signal: the client keeps a session
- * it could not check and tries again. A phone cut off by a password change that
- * still opened every trip offline would only be signed out on paper.
- * `session-ending.test.ts` in `@pinpoint/supabase` fails if the client ever
- * emits the event for a missing connection.
+ * `lib/session-watch.tsx` calls it whenever the account goes. That happens when
+ * the service said the session is over — ended from another device, say — and
+ * never because the phone had no signal: `lib/backend.ts` ends a session only on
+ * an answer. A phone cut off by a password change that still opened every trip
+ * offline would only be signed out on paper.
  */
 export function useForgetPerson(): () => void {
   const { forgetTrip } = useTripChoice()
@@ -39,13 +37,18 @@ export function useForgetPerson(): () => void {
  * Sign out, forgetting first. The only way the phone signs out on purpose.
  *
  * Forgetting comes before the request so nothing kept is sent in the moment
- * between. The `SIGNED_OUT` that follows forgets again, which finds nothing.
+ * between. The session ends on the phone whether or not the service was
+ * reached; the ending that follows forgets again, which finds nothing.
  */
 export function useSignOut(): () => Promise<void> {
   const forget = useForgetPerson()
 
   return useCallback(async () => {
     forget()
-    await signOut(supabase)
+    try {
+      await signOut(clients)
+    } finally {
+      await endSessionHere()
+    }
   }, [forget])
 }

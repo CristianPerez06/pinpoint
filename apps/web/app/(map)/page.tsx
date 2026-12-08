@@ -14,7 +14,7 @@ import { FailedState, LoadingState } from '@/app/_components/states'
 import { TripSetup } from '@/app/_components/trip-setup'
 import { TripWorkspace } from '@/app/_components/trip-workspace'
 import { requireUserId } from '@/lib/auth/guards'
-import { createClient } from '@/lib/supabase/server'
+import { createClient } from '@/lib/backend/server'
 
 import styles from '../page.module.css'
 
@@ -49,8 +49,8 @@ export default async function Home({
 }) {
   const userId = await requireUserId()
 
-  const supabase = await createClient()
-  const trips = await fetchTrips(supabase)
+  const db = createClient()
+  const trips = await fetchTrips(db)
   const requestedTripId = (await searchParams).trip
 
   if (trips.status === 'failed') {
@@ -81,11 +81,11 @@ export default async function Home({
   // Independent reads, so they wait on each other only for as long as the slower
   // one takes.
   const [markers, cities, interest, members, dayOrders] = await Promise.all([
-    fetchTripMarkers(supabase, trip.id),
-    fetchTripCities(supabase, trip.id),
-    fetchTripInterest(supabase, trip.id),
-    fetchTripMembers(supabase, trip.id),
-    fetchTripDayOrders(supabase, trip.id),
+    fetchTripMarkers(db, trip.id),
+    fetchTripCities(db, trip.id),
+    fetchTripInterest(db, trip.id),
+    fetchTripMembers(db, trip.id),
+    fetchTripDayOrders(db, trip.id),
   ])
 
   /**

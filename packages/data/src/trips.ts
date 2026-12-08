@@ -5,7 +5,7 @@ import {
   type TripPatch,
   tripPatchSchema,
 } from '@pinpoint/core'
-import type { Database, PinpointClient } from '@pinpoint/supabase'
+import type { Database, PinpointClient } from '@pinpoint/backend'
 import { message } from '@pinpoint/wording'
 
 import {

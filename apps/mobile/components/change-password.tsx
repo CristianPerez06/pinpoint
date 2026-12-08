@@ -9,7 +9,7 @@ import { AuthButton } from '@/components/auth-screen'
 import { NewPasswordForm } from '@/components/new-password-form'
 import { config } from '@/lib/config'
 import { useSay } from '@/lib/language'
-import { supabase } from '@/lib/supabase'
+import { clients } from '@/lib/backend'
 import { useTheme } from '@/lib/theme'
 import { role } from '@/lib/type'
 
@@ -100,7 +100,7 @@ export function ChangePassword() {
         askCurrent
         onRefused={setRefusal}
         onSubmit={async (values) => {
-          const outcome = await changePassword(supabase, values)
+          const outcome = await changePassword(clients, values)
           if (outcome.ok) {
             setOpen(false)
             setDone(true)

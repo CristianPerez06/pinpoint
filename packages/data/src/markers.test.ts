@@ -1,4 +1,4 @@
-import type { PinpointClient } from '@pinpoint/supabase'
+import type { PinpointClient } from '@pinpoint/backend'
 import { message } from '@pinpoint/wording'
 import { describe, expect, it, vi } from 'vitest'
 

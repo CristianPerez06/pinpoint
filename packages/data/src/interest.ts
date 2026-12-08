@@ -6,7 +6,7 @@ import {
   newTripMemberSchema,
   type TripMember,
 } from '@pinpoint/core'
-import type { PinpointClient } from '@pinpoint/supabase'
+import type { PinpointClient } from '@pinpoint/backend'
 import { message } from '@pinpoint/wording'
 
 import { failed, readyOrEmpty, type SettledQueryState } from './query-state'

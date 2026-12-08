@@ -1,13 +1,13 @@
 import { requestPasswordReset } from '@pinpoint/auth'
 import type { FieldErrors } from '@pinpoint/core'
-import { authFailureMessage } from '@pinpoint/supabase'
+import { authFailureMessage } from '@pinpoint/backend'
 import { message, type Message } from '@pinpoint/wording'
 import { Redirect, useRouter } from 'expo-router'
 import { useState } from 'react'
 
 import { AuthButton, AuthField, AuthLink, AuthScreen } from '@/components/auth-screen'
 import { useSession } from '@/lib/session'
-import { supabase } from '@/lib/supabase'
+import { clients } from '@/lib/backend'
 
 /**
  * Ask for a reset code.
@@ -30,7 +30,7 @@ export default function ForgotPasswordScreen() {
     setFieldErrors({})
     setFormError(null)
 
-    const outcome = await requestPasswordReset(supabase, { email })
+    const outcome = await requestPasswordReset(clients, { email })
 
     if (!outcome.ok) {
       if (outcome.kind === 'invalid-input') setFieldErrors(outcome.fieldErrors)

@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js'
+import type { SessionUser } from '@pinpoint/auth'
 import {
   createContext,
   useContext,
@@ -8,15 +8,19 @@ import {
   type ReactNode,
 } from 'react'
 
-import { supabase } from '@/lib/supabase'
+import { onAccountChange, storedAccount } from '@/lib/backend'
 
 /**
  * The current session, for route protection.
  *
- * `loading` matters more than it looks: reading the session out of the keychain
- * is asynchronous, so for the first frame after launch there is no session even
- * when one exists. Redirecting during that frame would bounce a signed-in
- * person to the sign-in screen every time they opened the app.
+ * `loading` matters more than it looks: reading the account out of secure
+ * storage is asynchronous, so for the first frame after launch there is no
+ * session even when one exists. Redirecting during that frame would bounce a
+ * signed-in person to the sign-in screen every time they opened the app.
+ *
+ * The account comes from the phone, not from the network, so a phone with no
+ * signal opens signed in. Whether the session still stands is asked of the
+ * service separately (`SessionWatch`), and only its answer ends it.
  *
  * This is the only `loading` about the session, and it answers one question:
  * do we know yet whether anyone is signed in. A screen loading its own data
@@ -25,6 +29,10 @@ import { supabase } from '@/lib/supabase'
  * deliberately — collapsing them would mean a screen could not reload without
  * the whole app looking signed out.
  */
+export interface Session {
+  user: SessionUser
+}
+
 interface SessionState {
   session: Session | null
   loading: boolean
@@ -42,21 +50,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return
-      setSession(data.session)
-      setLoading(false)
+    // Subscribed before the read, so a change that lands while the read is
+    // under way is not lost behind it.
+    const unsubscribe = onAccountChange((next) => {
+      setSession(next ? { user: next } : null)
     })
 
-    // Fires on sign-in, sign-out, and every token refresh, so the tree follows
-    // the session rather than a snapshot of it.
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next)
+    void storedAccount().then((user) => {
+      if (!active) return
+      setSession(user ? { user } : null)
+      setLoading(false)
     })
 
     return () => {
       active = false
-      data.subscription.unsubscribe()
+      unsubscribe()
     }
   }, [])
 

@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, DayField, FormNote, TextField } from '@/components/ui'
 import { NeedsConnection } from '@/components/needs-connection'
 import { useSay } from '@/lib/language'
-import { supabase } from '@/lib/supabase'
+import { db } from '@/lib/backend'
 import { useTheme } from '@/lib/theme'
 import { role } from '@/lib/type'
 import { useOnline } from '@/lib/connectivity'
@@ -136,7 +136,7 @@ export function CreateTripForm({
     setFieldErrors({})
     setNote(null)
 
-    const outcome = await createTrip(supabase, {
+    const outcome = await createTrip(db, {
       name: name.trim(),
       displayName: displayName.trim(),
       startsOn,

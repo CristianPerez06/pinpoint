@@ -5,7 +5,7 @@ import { OfflineMapScreen } from '@/components/offline-map-screen'
 import { FailedState, LoadingState } from '@/components/states'
 import { useSay } from '@/lib/language'
 import { useSession } from '@/lib/session'
-import { supabase } from '@/lib/supabase'
+import { db } from '@/lib/backend'
 import { useTripChoice } from '@/lib/trip-choice'
 import { useQuery } from '@/lib/use-query'
 
@@ -24,7 +24,7 @@ export default function OfflineMapRoute() {
   const say = useSay()
   const { chosenTripId } = useTripChoice()
 
-  const trips = useQuery(() => fetchTrips(supabase), [session], {
+  const trips = useQuery(() => fetchTrips(db), [session], {
     keep: session ? 'trips' : null,
   })
   const trip =
@@ -32,12 +32,12 @@ export default function OfflineMapRoute() {
   const tripId = trip?.id ?? null
 
   const markers = useQuery(
-    () => (tripId === null ? Promise.resolve(readyOrEmpty([])) : fetchTripMarkers(supabase, tripId)),
+    () => (tripId === null ? Promise.resolve(readyOrEmpty([])) : fetchTripMarkers(db, tripId)),
     [tripId],
     { keep: tripId === null ? null : `markers-${tripId}` },
   )
   const cities = useQuery(
-    () => (tripId === null ? Promise.resolve(readyOrEmpty([])) : fetchTripCities(supabase, tripId)),
+    () => (tripId === null ? Promise.resolve(readyOrEmpty([])) : fetchTripCities(db, tripId)),
     [tripId],
     { keep: tripId === null ? null : `cities-${tripId}` },
   )

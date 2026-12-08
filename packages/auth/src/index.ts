@@ -1,8 +1,9 @@
+export type { AuthClient, AuthResult, PinpointClients, SessionUser } from './client'
+
 export {
   changePassword,
   claimTripMemberships,
   confirmSession,
-  isResetSession,
   requestPasswordReset,
   setNewPassword,
   signIn,
@@ -10,6 +11,7 @@ export {
   signUp,
   verifyResetCode,
 } from './operations'
+export type { SessionState, VerifiedReset } from './operations'
 
 export { invalidInput, rejected, succeeded } from './outcome'
 export type { AuthOutcome, FieldErrors } from './outcome'

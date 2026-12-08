@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
     '@pinpoint/geocode',
     '@pinpoint/map',
     '@pinpoint/routing',
-    '@pinpoint/supabase',
+    '@pinpoint/backend',
     '@pinpoint/tokens',
     '@pinpoint/wording',
   ],

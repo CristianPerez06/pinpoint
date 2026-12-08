@@ -297,9 +297,9 @@ each step.
 
 The control SHALL be offered only where the authentication service can deliver the code
 to any address. Where it cannot, the control SHALL NOT be shown, since a reset that
-cannot finish is worse than none. Rationale: the hosted project uses the service's
-built-in email until a real provider is connected (#78). That email reaches only the
-project's own team, and a new free project cannot put a code in it at all.
+cannot finish is worse than none. Rationale: whether a code can reach any address is a
+property of the service a deployment runs against, not of the application, and a
+development project, or one whose email sender is switched off, may not be able to.
 
 The proof SHALL be a numeric code sent to the address, which the person types into the
 application where they asked for it. The email SHALL NOT carry a link that has to be
@@ -315,20 +315,25 @@ the three it was. The person SHALL be able to ask for another code from the same
 once a fixed wait has passed since the last one was sent, and the control SHALL say how
 long remains while it waits.
 
-Entering the right code SHALL count as authenticating: it SHALL claim any membership
-waiting for the address, as every other successful authentication does. Rationale: a
-verified code establishes a session, and a person who stops at that point is signed in.
-If they were invited while locked out, claiming only at the next password sign-in would
-show them an empty trip list in the meantime.
+Entering the right code SHALL NOT establish a session. It SHALL lead to the screen for
+choosing a new password, and the code SHALL be checked again by the service when the new
+password is saved, so that a code is spent by the change it authorises and not before.
+Rationale: the code proves the person can read the email; the session comes from signing
+in with the password they have just chosen. That sign-in claims any membership waiting
+for the address, as every successful authentication does, so a person invited while
+locked out finds the trip the first time they look.
 
 The new password SHALL be validated against the same rules as at account creation, typed
 twice, and reported per field with the same wording, before any network call. On success
-the system SHALL end the session and take the person to sign-in, where a note says the
-password was updated. The old password SHALL no longer sign in.
+every session of the account SHALL end, on every device, and the person SHALL be taken to
+sign-in, where a note says the password was updated. The old password SHALL no longer sign
+in. Rationale: a password is reset because it was forgotten or because somebody else may
+know it, and in the second case a session left running elsewhere is the problem.
 
-The screen for choosing a new password SHALL be reachable only through a session
-established by entering a code. A person without a session, or with one established by
-signing in with a password, SHALL be shown a screen saying the reset has to be started
+The screen for choosing a new password SHALL be reachable only by entering the right code
+in the same reset, on the same device, moments before. A person who reaches it any other
+way — with no code entered, with a session established by signing in with a password, or
+after the code has run out — SHALL be shown a screen saying the reset has to be started
 again, with a control that starts it. Rationale: the screen changes a password without
 asking for the current one. A session from an ordinary sign-in is exactly the case where
 that is wrong, and it is the change-while-signed-in flow (#49) that serves it.
@@ -389,9 +394,8 @@ a second press until the first has finished.
 #### Scenario: The right code
 
 - **WHEN** a person enters the code most recently sent to their address
-- **THEN** a session is established
-- **AND** any membership waiting for the address is claimed
-- **AND** they are shown the screen for choosing a new password, not the signed-in area
+- **THEN** they are shown the screen for choosing a new password, not the signed-in area
+- **AND** no session is established
 
 #### Scenario: A new password that breaks the rules
 
@@ -404,8 +408,9 @@ a second press until the first has finished.
 
 - **WHEN** a person on the new-password screen submits a valid password twice
 - **THEN** the account's password is changed
-- **AND** the session ends
+- **AND** every session of the account ends, on every device
 - **AND** they are shown sign-in with a note that the password was updated
+- **AND** signing in there claims any membership waiting for the address
 
 #### Scenario: The passwords after a reset
 
@@ -415,7 +420,8 @@ a second press until the first has finished.
 
 #### Scenario: The new-password screen without a session
 
-- **WHEN** a person reaches the new-password screen with no session
+- **WHEN** a person reaches the new-password screen with no session, without having entered
+  the right code in this reset
 - **THEN** no form for a new password is shown
 - **AND** the screen says the reset has to be started again
 - **AND** a control on it takes them to the screen asking for their email address
@@ -428,6 +434,14 @@ a second press until the first has finished.
 - **AND** the screen says the reset has to be started again
 - **AND** following its control leaves them in the signed-in area, because a person with a
   session is redirected away from the screen asking for an email
+
+#### Scenario: The code runs out on the new-password screen
+
+- **WHEN** a person entered the right code, and saves a new password only after the code
+  has expired
+- **THEN** the password is not changed
+- **AND** the screen says the reset has to be started again
+- **AND** a control on it takes them to the screen asking for their email address
 
 #### Scenario: A signed-in person asks for a code
 
@@ -448,9 +462,8 @@ settings, on every application.
 
 The person SHALL supply their current password along with the new one, typed twice. The
 system SHALL check the current password with the authentication service before changing
-anything. Rationale: the service changes a password for any session without asking for the
-old one, so without this check anybody holding an unlocked phone or a borrowed laptop could
-lock the owner out.
+anything, and the change SHALL be refused unless that check passes. Rationale: without it,
+anybody holding an unlocked phone or a borrowed laptop could lock the owner out.
 
 A wrong current password SHALL be reported against the current-password field. A new
 password SHALL be validated against the same rules and wording as account creation, before

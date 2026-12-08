@@ -7,7 +7,7 @@ import { TripWorkspace } from '@/components/trip-workspace'
 import { WaitingMap, WorkspaceChrome } from '@/components/workspace-chrome'
 import { useSay } from '@/lib/language'
 import { useSession } from '@/lib/session'
-import { supabase } from '@/lib/supabase'
+import { db } from '@/lib/backend'
 import { useTripChoice } from '@/lib/trip-choice'
 import { useQuery } from '@/lib/use-query'
 
@@ -37,7 +37,7 @@ export default function Index() {
    * missing function rather than a dependency. The function exists now, so
    * everything that changes the list asks for it directly.
    */
-  const trips = useQuery(() => fetchTrips(supabase), [session], {
+  const trips = useQuery(() => fetchTrips(db), [session], {
     keep: session ? 'trips' : null,
   })
 

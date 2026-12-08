@@ -2,7 +2,7 @@
 
 import type { DayOrder, Marker } from '@pinpoint/core'
 import { fetchTripDayOrders } from '@pinpoint/data'
-import type { PinpointClient } from '@pinpoint/supabase'
+import type { PinpointClient } from '@pinpoint/backend'
 import { useEffect, useRef } from 'react'
 
 import { useRows } from '@/lib/use-rows'
@@ -23,7 +23,7 @@ import { useRows } from '@/lib/use-rows'
  */
 export function useDayOrders(
   initial: readonly DayOrder[],
-  supabase: PinpointClient,
+  db: PinpointClient,
   tripId: string,
   markers: readonly Marker[],
 ) {
@@ -42,8 +42,8 @@ export function useDayOrders(
     const arriving = seen.current === ''
     seen.current = daysOfPlaces
     if (arriving) return
-    void refresh(() => fetchTripDayOrders(supabase, tripId), { force: true })
-  }, [daysOfPlaces, refresh, supabase, tripId])
+    void refresh(() => fetchTripDayOrders(db, tripId), { force: true })
+  }, [daysOfPlaces, refresh, db, tripId])
 
   return rows
 }

@@ -225,7 +225,7 @@ export const SPANISH: Catalogue = {
   'reset.sendingCode': 'Enviando código…',
   'reset.codeTitle': 'Revisar el email',
   'reset.codeSent': (v: { email: string }) =>
-    `Si ${v.email} tiene una cuenta, se le envió un código de 6 dígitos. Vence en una hora.`,
+    `Si ${v.email} tiene una cuenta, se le envió un código de 6 dígitos. Vence en 5 minutos.`,
   'reset.code': 'Código',
   'reset.checkCode': 'Continuar',
   'reset.checkingCode': 'Verificando código…',
