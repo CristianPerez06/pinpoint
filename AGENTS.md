@@ -256,7 +256,32 @@ placeholders.
   cache of the schema, so a new column, table or function answers as if it did not
   exist until the cache is refreshed from the console's Data API page. **Learn the
   shape of this one**: the SQL ran, the editor shows the column, and the app still says
-  the column is unknown — it reads as a typo in the query and is a stale cache.
+  the column is unknown — it reads as a typo in the query and is a stale cache. If a
+  refresh changes nothing, check the editor is on the branch *and database* the apps
+  use (`neondb`, endpoint in `apps/*/.env`) before anything else; `notify pgrst,
+  'reload schema'` from the editor also works.
+- **Neon's Data API answers the first request over each new connection as nobody.**
+  The pass is valid, the request runs as `authenticated`, and `auth.uid()` is still
+  null — so row-level security hides every row and refuses every insert, with a 200
+  and no error. Waking from scale-to-zero opens many connections at once, which is why
+  it shows as "the first visit after a quiet spell", but it also happens while awake
+  whenever several requests at once open a fresh connection (#315). **Learn the shape
+  of this one**: a person with trips is shown "Start a trip", and reopening a second
+  later fixes it, so it reads as flakiness or a stale cache and is neither. The fix is
+  that the database refuses rather than answers: every place that reads the signed-in
+  person calls `public.account_id()`, which raises `PT503` in exactly that state, and
+  `@pinpoint/backend` sends a refused request again for up to ten seconds. **A new
+  policy or function that reads the person must call `account_id()`, never
+  `auth.uid()` directly**, or it reopens the hole for that table. Two things that look
+  like fixes and are not: checking "who am I?" before sending (the check and the
+  request can travel over different connections, so a yes says nothing about the
+  next one — this was built first and failed on the phone), and a
+  `pgrst.db_pre_request` hook (needs `ALTER ROLE authenticator`, which Neon refuses).
+  To see it, an RPC returning `pg_backend_pid()` beside `auth.uid()`, called several
+  at a time on a just-woken branch, shows new pids answering null.
+- **A function that reads `auth.uid()` or `auth.jwt()` must be `security definer`.**
+  A signed-in request has no usage on Neon's `auth` schema, so as `security invoker`
+  it fails with `permission denied for schema auth`.
 - **The website talks to the sign-in service through its own small client, not
   Neon's Next.js kit.** The kit rewrites the service's refusals into Supabase-style
   codes and loses the difference on the way — a wrong reset code and an address already
