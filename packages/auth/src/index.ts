@@ -4,6 +4,7 @@ export {
   changePassword,
   claimTripMemberships,
   confirmSession,
+  readWhileClaiming,
   requestPasswordReset,
   setNewPassword,
   signIn,

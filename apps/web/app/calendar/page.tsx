@@ -1,3 +1,4 @@
+import { readWhileClaiming } from '@pinpoint/auth'
 import { dayToPrepareWith } from '@pinpoint/core'
 import {
   fetchTripCities,
@@ -50,7 +51,9 @@ export default async function CalendarPage({
   const requestedTripId = params.trip
   const requestedCityId = typeof params.city === 'string' ? params.city : null
 
-  const trips = await fetchTrips(db)
+  // Claims any invitation waiting for this address alongside the read, so one
+  // missed at sign-in is made good the next time the site is opened (#314).
+  const trips = await readWhileClaiming({ db }, () => fetchTrips(db))
 
   if (trips.status === 'failed') {
     return (

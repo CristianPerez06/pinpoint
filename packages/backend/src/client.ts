@@ -1,6 +1,7 @@
-import { fetchWithToken, NeonPostgrestClient } from '@neon/postgrest-js'
+import { NeonPostgrestClient } from '@neon/postgrest-js'
 
 import type { Database } from './database.types'
+import { recognisingFetch } from './recognition'
 
 /**
  * The Data API client every read and write goes through.
@@ -41,10 +42,20 @@ export interface DataApiConfig {
  * `getToken`. A request made with nobody signed in fails as an ordinary error
  * result rather than reaching the database anonymously — no table is granted to
  * the anonymous role, so there would be nothing to read anyway.
+ *
+ * A request the database refuses because it has not read the pass yet is sent
+ * again — see `recognition.ts` for why that happens at all.
  */
 export function createPinpointClient(config: DataApiConfig): PinpointClient {
   return new NeonPostgrestClient<Database>({
     dataApiUrl: config.url,
-    options: { global: { fetch: fetchWithToken(config.getToken, config.fetch) } },
+    options: {
+      global: {
+        fetch: recognisingFetch({
+          getToken: config.getToken,
+          ...(config.fetch ? { fetch: config.fetch } : {}),
+        }),
+      },
+    },
   })
 }

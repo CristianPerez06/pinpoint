@@ -279,7 +279,9 @@ export async function changePassword(
  * meaning nothing was waiting. A failure is deliberately swallowed rather than
  * surfaced: a claim that could not run must not fail somebody's sign-in.
  */
-export async function claimTripMemberships(clients: PinpointClients): Promise<number> {
+export async function claimTripMemberships(
+  clients: Pick<PinpointClients, 'db'>,
+): Promise<number> {
   try {
     const { data, error } = await clients.db.rpc('claim_trip_memberships')
     if (error) return 0
@@ -287,4 +289,26 @@ export async function claimTripMemberships(clients: PinpointClients): Promise<nu
   } catch {
     return 0
   }
+}
+
+/**
+ * Read something that depends on memberships, claiming any waiting first.
+ *
+ * For an application opening with somebody already signed in (`auth`,
+ * *Authenticating claims any membership waiting for that address*). A claim
+ * that failed at sign-in is swallowed, and somebody who stays signed in never
+ * signs in again, so without this a missed claim lasted until they signed out
+ * — an empty list with nothing to explain it (#314).
+ *
+ * The claim and the read go out together, so opening with nothing waiting —
+ * the ordinary case — waits for nothing extra. Only when the claim linked
+ * something is the read made again, so the list shown already holds the trip
+ * that was just linked.
+ */
+export async function readWhileClaiming<T>(
+  clients: Pick<PinpointClients, 'db'>,
+  read: () => Promise<T>,
+): Promise<T> {
+  const [claimed, first] = await Promise.all([claimTripMemberships(clients), read()])
+  return claimed > 0 ? read() : first
 }

@@ -1,3 +1,4 @@
+import { readWhileClaiming } from '@pinpoint/auth'
 import { fetchTrips } from '@pinpoint/data'
 import { Redirect } from 'expo-router'
 
@@ -24,6 +25,26 @@ import { useQuery } from '@/lib/use-query'
  * invisible to it — see `lib/trip-choice.tsx`, which also records why it is still
  * not remembered between launches.
  */
+/**
+ * The account invitations were last claimed for while reading the trips.
+ *
+ * The first read after launch, and the first after the account changes, claims
+ * any invitation waiting for this address alongside it, so one missed at
+ * sign-in is made good the next time the app is opened (#314). Every re-read
+ * after that — coming back, pulling, a change — is a plain read: the claim has
+ * already been made in this launch, and an invitation sent since is picked up
+ * on the next one.
+ *
+ * Module-level so it lasts the launch rather than the screen.
+ */
+let claimedFor: string | null = null
+
+function readTrips(account: string | null) {
+  if (account === null || claimedFor === account) return fetchTrips(db)
+  claimedFor = account
+  return readWhileClaiming({ db }, () => fetchTrips(db))
+}
+
 export default function Index() {
   const { session, loading } = useSession()
   const say = useSay()
@@ -37,7 +58,7 @@ export default function Index() {
    * missing function rather than a dependency. The function exists now, so
    * everything that changes the list asks for it directly.
    */
-  const trips = useQuery(() => fetchTrips(db), [session], {
+  const trips = useQuery(() => readTrips(session?.user.id ?? null), [session], {
     keep: session ? 'trips' : null,
   })
 
