@@ -8,6 +8,7 @@ import {
   changePassword,
   claimTripMemberships,
   confirmSession,
+  readWhileClaiming,
   requestPasswordReset,
   setNewPassword,
   signIn,
@@ -229,6 +230,46 @@ describe('claiming memberships on authentication', () => {
   it('reports nothing claimed as zero rather than as a failure', async () => {
     const { clients } = stubClients({ rpc: { data: 0, error: null } })
     expect(await claimTripMemberships(clients)).toBe(0)
+  })
+})
+
+describe('readWhileClaiming', () => {
+  it('reads once when nothing was waiting', async () => {
+    const { clients } = stubClients({ rpc: { data: 0, error: null } })
+    const read = vi.fn().mockResolvedValue('first')
+    expect(await readWhileClaiming(clients, read)).toBe('first')
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads again when the claim linked something, and shows the second read', async () => {
+    const { clients } = stubClients({ rpc: { data: 1, error: null } })
+    const read = vi.fn().mockResolvedValueOnce('without the trip').mockResolvedValueOnce('with it')
+    expect(await readWhileClaiming(clients, read)).toBe('with it')
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the first read when the claim fails', async () => {
+    const { clients } = stubClients({ rpc: new Error('offline') })
+    const read = vi.fn().mockResolvedValue('first')
+    expect(await readWhileClaiming(clients, read)).toBe('first')
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends the claim and the read together', async () => {
+    let claimStarted = false
+    let readSawClaim = false
+    const db = {
+      rpc: vi.fn(async () => {
+        claimStarted = true
+        await Promise.resolve()
+        return { data: 0, error: null }
+      }),
+    } as unknown as PinpointClient
+    await readWhileClaiming({ db }, async () => {
+      readSawClaim = claimStarted
+      return 'first'
+    })
+    expect(readSawClaim).toBe(true)
   })
 })
 

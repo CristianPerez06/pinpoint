@@ -281,6 +281,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_id: { Args: never; Returns: string }
       claim_trip_memberships: { Args: never; Returns: number }
       create_trip: {
         Args: {
