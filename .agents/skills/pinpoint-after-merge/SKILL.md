@@ -68,13 +68,13 @@ git branch -D <work-branch>     # -D because squash merge makes -d refuse; step 
 git ls-remote --heads origin <work-branch>
 ```
 
-If the remote branch still exists, delete it with `git push origin --delete <work-branch>`. Then `git fetch --prune` so stale remote refs go away.
+GitHub deletes the head branch on merge in this repo, so the remote branch is usually gone already. If it still exists, delete it with `git push origin --delete <work-branch>`. Then `git fetch --prune` so stale remote refs go away.
 
 Never delete the default branch, and never touch any branch other than the work branch — other local branches stay as they are, even if they look old.
 
 ## 6. Report
 
-Talk to the user in the language CLAUDE.md sets for this repo. Keep it to a few lines:
+Talk to the user in the language they are using. Keep it to a few lines:
 
 ```
 Current branch: <default branch>, up to date with origin (last commit: <subject> (#<pr>))
